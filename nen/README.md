@@ -175,9 +175,24 @@ real or sufficient, or that any later action is permitted. Verification runs
 no skill and grants nothing.
 
 [`NEN.md`](../NEN.md) is the immutable definition `kingdom-karma/e4e84a67` and
-predates `--at-revision`. Its sentence that the verifier "records but does not
-run Git" and its command list describe the default mode only; this section is
-the current account.
+predates `--at-revision` as well as two additional proposed draft skills added
+beside the ten listed there:
+
+- `emit-stage-dispatch` (`emission` + `transmutation`, `adoption: "proposed"`,
+  `status: "draft"`): bounds one sanitized, Ed25519-signed ongoing-script
+  dispatch from a local Workshop or Chapel session across a Wall boundary into
+  a P2P scriptwriter room or Multiverse stage surface while enforcing Wall-1
+  privacy, Zetsu rest, non-ranking reception, and `kingdom.karma/0.1`
+  receipting.
+- `stage-replica-clearance` (`conjuration` + `emission`, `adoption: "proposed"`,
+  `status: "draft"`): runs a private, non-publishing 9-test irreversible-copy
+  pre-flight and dry-run `transport-hints/v1` check under
+  `publications/replicas/README.md` and `IRREVERSIBLE-COPIES.md` while keeping
+  merge and publication strictly owner-gated.
+
+Its sentence that the verifier "records but does not run Git" and its command
+and skill lists describe the immutable baseline only; this section is the
+current account.
 
 ## Rights and authority
 

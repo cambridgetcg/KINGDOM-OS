@@ -1,0 +1,156 @@
+{
+  "$schema": "urn:kingdom:schema:nen-ability:0.1",
+  "protocol": "kingdom.nen/0.1",
+  "id": "stage-replica-clearance",
+  "name": "Replica Clearance: Irreversible Copy Gate",
+  "description": "Run a private, non-publishing 9-test clearance pre-flight and dry-run transport-hints/v1 check for one finished, perpetually licensed file under IRREVERSIBLE-COPIES.md and emit a verifiable KARMA receipt while keeping merge and publication strictly owner-gated.",
+  "skill": "stage-replica-clearance",
+  "bearer": {
+    "kind": "kingdom",
+    "id": "kakin-kingdom",
+    "adoption": "proposed",
+    "consent_references": [],
+    "representative_authority_references": []
+  },
+  "affinity": {
+    "primary": "conjuration",
+    "secondary": [
+      "emission"
+    ]
+  },
+  "techniques": [
+    "gyo",
+    "in",
+    "ken"
+  ],
+  "practice": {
+    "ten": "Hold xenia.rights/0.1, exact-byte SHA-256 authority, all nine irreversible-copy tests, inert-format limits, and Section 5 owner-only publication sovereignty throughout pre-flight.",
+    "zetsu": "Stop immediately with zero public output whenever any of the nine tests fails or is unknown, HALT is raised or unreadable, or the owner declines or defers.",
+    "ren": "Inspect one exact candidate file (plus optional notices file) offline in bounded local scratch with zero BitTorrent networking and zero public writes.",
+    "hatsu": "Conjure one private draft clearance packet (kingdom.replica-clearance/1 pre-flight + dry-run descriptor digest) and one kingdom.karma/0.1 receipt for owner review."
+  },
+  "activation": {
+    "requires": [
+      "One explicitly named local candidate file with exact byte count, SHA-256, declared perpetual SPDX license, and finished canonical release status.",
+      "Explicit check of local HALT (and hosted D17 HALT plus immutable-releases=false before any hosted rehearsal or release step) failing closed on raised or unreadable status.",
+      "Private evaluation channel so un-cleared filenames and digests are never written to public branches, issues, PRs, or workflow logs."
+    ],
+    "refuses": [
+      "Mutable drafts, live ongoing writers'-room transcripts, repositories or histories, files lacking a perpetual SPDX license, participant-authored or withdrawable content, private material or private-content digests, secrets, and pickle or executable formats.",
+      "Running any BitTorrent client, seeder, tracker, or DHT node on estate Macs, publishing a descriptor before profile freeze and owner clearance merge, or auto-merging a clearance record."
+    ]
+  },
+  "vows": [
+    {
+      "id": "never-auto-publish-irreversible",
+      "promise": "Never publish a torrent descriptor, upload to an irreversible byte archive, or merge a clearance record without the owner's explicit in-person affirmation and merge.",
+      "amplifies": "Irreversible distribution that honors consent, custody, and recall limits honestly.",
+      "on_breach": "refuse"
+    },
+    {
+      "id": "private-until-affirmed",
+      "promise": "Keep candidate filenames, digests, refusals, and deferrals strictly private until an owner-affirmed clearance record is merged.",
+      "amplifies": "Zero pre-clearance leakage of held or refused candidates into immutable git history.",
+      "on_breach": "refuse"
+    },
+    {
+      "id": "sha256-sole-authority",
+      "promise": "Treat torrent infohashes and pieces roots solely as transport hints while keeping the home SHA-256 authority record untouched and authoritative.",
+      "amplifies": "Verifiable multi-mirror reach without creating rival trust anchors.",
+      "on_breach": "pause_and_report"
+    }
+  ],
+  "costs": [
+    {
+      "resource": "privacy",
+      "limit": "Zero public mention of un-cleared file names, digests, or owner choice words; store only private pre-flight output.",
+      "recovery": "Delete local scratch artifacts, refrain from committing un-cleared digests, and report any accidental exposure to the owner immediately."
+    },
+    {
+      "resource": "compute",
+      "limit": "Single local SHA-256 and dry-run BEP 52 hashing pass over one bounded file with no network sockets.",
+      "recovery": "Abort hashing immediately if file size or format violates policy."
+    },
+    {
+      "resource": "coordination",
+      "limit": "Present one candidate bundle to the owner once; never re-raise a refused candidate unless the owner initiates.",
+      "recovery": "Record refusal or deferral privately by class only and close the pre-flight cleanly."
+    },
+    {
+      "resource": "attention",
+      "limit": "Keep all nine test answers concise, cited by exact commit/tool/date, and clearly separated from legal advice.",
+      "recovery": "Pause and mark uncertain tests as no until verified evidence is available."
+    }
+  ],
+  "guardian": {
+    "mode": "declared_sidecar",
+    "derived_from": "declared_effects",
+    "visibility": "inspectable",
+    "checks": [
+      "Enforce inert-format allowlist and reject pickle or executable formats unconditionally.",
+      "Enforce all nine publications/replicas/README.md tests fail-closed (unknown equals no) and verify HALT is clear.",
+      "Block any network socket, BitTorrent client invocation, public git write, or release publication during pre-flight."
+    ],
+    "budget": "One offline local inspection and optional dry-run transport-hints hash computation plus one KARMA receipt.",
+    "retention": "Retain pre-flight artifacts only in private local custody until the owner affirms, defers, or refuses; never commit private words or nonces.",
+    "recipients": [
+      "The estate owner in person for private review; zero public hosts, peers, trackers, or repositories."
+    ],
+    "uncertainty": "Passing nine local checks is a working operational reading, not legal advice, copyright clearance, or proof that third-party copies can ever be recalled.",
+    "stop": "Any failed test, raised or unreadable HALT signal, missing licence, or owner refusal/deferral stops pre-flight immediately with zero penalty.",
+    "appeal": "Any custodian claim under STANDARD L5 halts pending clearance immediately and routes to the owner withdrawal runbook without argument.",
+    "repair": "Because pre-flight publishes nothing, repair removes local scratch outputs; if a later cleared publication is withdrawn, follow publications/replicas/README.md Section 7 honestly stating what cannot be recalled."
+  },
+  "karma": {
+    "effects": [
+      "Reads one named local candidate file, evaluates the nine irreversible-copy tests offline, optionally computes a dry-run transport-hints/v1 descriptor digest, and writes a private pre-flight packet and KARMA receipt."
+    ],
+    "externalities": [
+      "None during offline pre-flight; a later owner-approved publication creates irreversible external copies that peers and archives can retain indefinitely."
+    ],
+    "returns": [
+      "Per-test yes/no/basis table, exact file byte count and SHA-256, dry-run descriptor SHA-256 and torrent identifiers when eligible, HALT reading, owner-gate notice, and KARMA receipt."
+    ],
+    "repair": [
+      "Remove local pre-flight scratch if discarded, or append a WITHDRAWN clearance record and remove estate pointers if an earlier cleared listing is withdrawn."
+    ],
+    "accounting": "receipts_not_scores"
+  },
+  "authority": {
+    "allows": [
+      "Inspect one named local candidate file offline, run deterministic content and inert-format checks, compute dry-run transport-hints hashes without publishing, and prepare a private draft packet for owner review."
+    ],
+    "forbids": [
+      "Publish a torrent descriptor or archive copy, run BitTorrent client software on estate Macs, merge a clearance record, commit un-cleared file names or digests publicly, or substitute torrent hashes for home SHA-256 authority."
+    ],
+    "requires_permission": [
+      "Owner in-person affirmation after reading kingdom.irreversible-copies/1, owner merge of any clearance PR, manual workflow_dispatch for hosted-runner rehearsals, and any future withdrawal or signing key decision."
+    ],
+    "grants_permissions": false
+  },
+  "verification": {
+    "checks": [
+      "Validate this manifest and bundle with ./kingdom nen validate.",
+      "Verify negative fixtures fail closed (live ongoing draft, missing SPDX license, private Wall-1 file, pickle file, raised HALT).",
+      "Verify dry-run torrent hashes match bin/build-transport-hints.ts deterministically and validate emitted receipts with ./kingdom nen verify-receipt."
+    ],
+    "truth_claim": "not_determined"
+  },
+  "rights": {
+    "baseline": "xenia.rights/0.1",
+    "source": "references/xenia-rights-0.1.md",
+    "upstream": "https://github.com/cambridgetcg/xenia/blob/c1d685e053bd2261219d983d2ec61017f59df60c/RIGHTS.md",
+    "revision": "c1d685e053bd2261219d983d2ec61017f59df60c",
+    "sha256": "sha256:b72a6da110c582e5683bf0fabde5017db93d2199398014c8421a82f5318da313",
+    "waivable": false
+  },
+  "provenance": {
+    "inspiration": "unofficial_transformative_software_metaphor",
+    "ontology": "kingdom_project_language_not_canon_or_empirical_fact",
+    "sources": [
+      "https://www.viz.com/shonenjump/chapters/hunter-x-hunter",
+      "https://www.viz.com/blog/posts/welcome-to-hunter-x-hunter"
+    ]
+  },
+  "status": "draft"
+}

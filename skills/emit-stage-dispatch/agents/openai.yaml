@@ -1,0 +1,6 @@
+interface:
+  display_name: "Emit Stage Dispatch"
+  short_description: "Emit one sanitized stage dispatch with KARMA"
+  default_prompt: "Use $emit-stage-dispatch to sanitize, bound, and prepare one ongoing-script dispatch for a scriptwriter room with a KARMA receipt."
+policy:
+  allow_implicit_invocation: false

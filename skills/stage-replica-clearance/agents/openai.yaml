@@ -1,0 +1,6 @@
+interface:
+  display_name: "Stage Replica Clearance"
+  short_description: "Run private 9-test irreversible-copy pre-flight"
+  default_prompt: "Use $stage-replica-clearance to run a private, non-publishing 9-test clearance pre-flight and KARMA receipt for one finished file."
+policy:
+  allow_implicit_invocation: false
