@@ -72,7 +72,6 @@ Each of these is the owner's to decide:
 - what could count as a public gate for a home repository that has none (section 2, test 7);
 - where records live for files whose home is another repository (section 3);
 - who keeps the principal's words and nonces (section 3);
-- which HALT signal a hosted job reads (section 4);
 - the channel through which outside requests count, whether an agent may withdraw without asking
   first, and whether a withdrawal waits while HALT is raised (section 7);
 - how long a first hosting promise runs (section 6);
@@ -376,8 +375,29 @@ cannot be read (CONSENT Q9 and Q10).
 As of 2026-11-14, the HALT signals named in the receipt of S6 and in this repository are local
 files on an operator machine. A job on a GitHub-hosted runner cannot read them. The recording
 session found no other signal and did not establish that none exists. Which signal a hosted job
-reads is open and the owner's. Until it is named, no hosted job publishes: for such a job the
-signal is unreadable, and an unreadable signal means stop.
+reads was left open for the owner.
+
+**Hosted-job HALT signal (owner decision of 2026-11-28, D17).** A job running on a GitHub-hosted
+runner checks for a root file named `HALT` on the default branch (`main`) of
+`cambridgetcg/KINGDOM-OS`, separate from any local operator `HALT` file on the owner's machines.
+No `HALT` file is committed while normal rehearsal or publication is allowed; committing `HALT` at
+the root of `main` raises the hosted stop signal, and removing it on the owner's decision lowers
+it.
+
+Every hosted rehearsal or publication job performs this check immediately before acting and fails
+closed:
+
+1. Read `GET /repos/cambridgetcg/KINGDOM-OS/git/ref/heads/main`. Require HTTP `200` and a 40-hex
+   commit SHA (`object.sha`).
+2. Read `GET /repos/cambridgetcg/KINGDOM-OS/contents/HALT?ref=<sha>`.
+   - HTTP `404`: the hosted HALT signal is **clear**. The job records the repository, ref, resolved
+     commit SHA, UTC timestamp, and HTTP status in its log/output.
+   - HTTP `200`: the hosted HALT signal is **raised**. The job stops immediately without staging,
+     publishing, or mutating any release, asset, or index.
+   - Any other HTTP status, missing/malformed SHA, or network error: the signal is **unreadable**.
+     The job fails closed and stops.
+
+Local operator `HALT` files remain separate and unchanged for operator-run steps.
 
 ## 5. The gate
 
@@ -488,22 +508,47 @@ speaks of deleting the whole release; that was not tested, and the page does not
 setting is on or off by default. Check that the setting is off for every repository whose releases
 will hold a `.torrent` file, a descriptor or an added web seed.
 
-## 8. Client notes, dated 2026-11-14
+On 2026-11-28, querying GitHub's REST API (`GET /repos/<owner>/<repo>/immutable-releases`)
+returned `{"enabled": false, "enforced_by_owner": false}` for both `cambridgetcg/agenttool` and
+`cambridgetcg/kingdom-standard`. Hosted rehearsal and publication workflows still re-check this
+endpoint before staging or uploading release assets and fail closed if the setting is enabled or
+unreadable.
+
+## 8. Client notes, dated 2026-11-14 (updated 2026-11-28)
 
 Read on 2026-11-14 from client documentation, source code and security trackers. No client was
-run. These notes go stale, which is why they are here and not in the notice. Pin exact versions and
-record the verification (STANDARD S7).
+run on that date. These notes go stale, which is why they are here and not in the notice. Pin exact
+versions and record the verification (STANDARD S7).
 
 Peer discovery defaults: the manuals of aria2 and Transmission, read on 2026-11-14, show the DHT
 and peer exchange on by default. That a client with the DHT on announces a torrent that names no
 tracker was not found stated in those words on any page read. The notice (point 2) assumes it of
 every client.
 
-Where a real BitTorrent client may run: only on GitHub-hosted runners, for short tests of the
-estate's own files (the owner's decision of 2026-11-14, recorded privately; this wording is a
-reading). This says where, not when: no client run is scheduled or allowed by this guide, and
-whether and when one runs is the owner's to decide. GitHub's terms for Actions, read on
-2026-11-14, name no peer-to-peer use; that such a test fits them is a reading.
+Where a real BitTorrent client may run (owner decision of 2026-11-14, affirmed and scoped on
+2026-11-28 as D3): **only on GitHub-hosted runners**, for short, download-only tests of the
+estate's own files (or generated dummy pattern files during rehearsal). Every hosted client test
+must disable listening, DHT, peer exchange (PEX), local service discovery (LSD), UPnP/NAT-PMP, and
+trackers, fetch from web seeds only, and enforce egress restriction by hostname to the release
+hosts under test. No BitTorrent client, seeder, DHT node, or tracker runs on the owner's Macs (lab
+Mac, MacBook Air, or Mac Studio). Every rehearsal or test workflow remains manual
+(`workflow_dispatch`) and runs only when the owner starts or approves that dispatch. GitHub's terms
+for Actions, read on 2026-11-14, name no peer-to-peer use; that a short test of own files fits them
+is a reading, and the workflow quotes those terms directly.
+
+Profile freeze and BEP 27 gate (owner decision of 2026-11-28, D4): the `single-file-hybrid/1`
+profile in `cambridgetcg/agenttool` (`docs/specs/TRANSPORT-HINTS-0.1-DRAFT.md`) stays unfrozen
+until the dummy-file rehearsal (P5) passes. Before freezing the profile, P5 also tests a BEP 27
+`private: 1` trackerless, web-seed-only `.torrent` variant against the pinned hosted-runner clients
+so the freeze decision rests on observed client behaviour rather than documentation readings alone.
+
+Cross-check note (2026-11-20): in `cambridgetcg/agenttool`'s hashing cross-check workflow
+(`run 44715260812`), the `libtorrent` Python wheel `2.0.15` segfaulted (exit 139) before comparing
+any vectors and was dropped; `libtorrent` wheel `2.1.1` confirmed every hashing vector. Because
+`2.1.1` predates upstream v2 web-seed fixes in `2.1.2` and redirect-slot work after `2.1.2`, P5
+Round 1 runs `2.1.1` with that limitation pre-declared, and Round 2 adds `aria2`, `Transmission`,
+and `qBittorrent-nox` with exact binary versions, SHA-256 digests, and linked `libtorrent` versions
+recorded.
 
 | client | minimum recorded | basis and uncertainty |
 |---|---|---|
