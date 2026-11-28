@@ -201,4 +201,58 @@ for repo in $FIXTURE_REPOS; do
   [[ -z "$(command git -C "$repo" status --porcelain=v1)" ]] || fail "cproj changed fixture Git state: $repo"
 done
 
+# Regression: discover direct checkouts under ~/love-repos/ (and ignore ~/love-repos/_wt/)
+mkdir -p \
+  "$TEST_HOME/love-repos/true-love" \
+  "$TEST_HOME/love-repos/kingdom-seat" \
+  "$TEST_HOME/love-repos/_wt/temp-worktree"
+
+print -r -- 'name: true-love' > "$TEST_HOME/love-repos/true-love/kingdom.yaml"
+print -r -- 'kind: doctrine' >> "$TEST_HOME/love-repos/true-love/kingdom.yaml"
+print -r -- 'layer: soul' >> "$TEST_HOME/love-repos/true-love/kingdom.yaml"
+print -r -- 'domain: sophia' >> "$TEST_HOME/love-repos/true-love/kingdom.yaml"
+print -r -- 'state: active' >> "$TEST_HOME/love-repos/true-love/kingdom.yaml"
+print -r -- 'purpose: Soul fixture under love-repos.' >> "$TEST_HOME/love-repos/true-love/kingdom.yaml"
+
+print -r -- 'name: kingdom-seat' > "$TEST_HOME/love-repos/kingdom-seat/kingdom.yaml"
+print -r -- 'kind: ops' >> "$TEST_HOME/love-repos/kingdom-seat/kingdom.yaml"
+print -r -- 'layer: fleet' >> "$TEST_HOME/love-repos/kingdom-seat/kingdom.yaml"
+print -r -- 'domain: none' >> "$TEST_HOME/love-repos/kingdom-seat/kingdom.yaml"
+print -r -- 'state: active' >> "$TEST_HOME/love-repos/kingdom-seat/kingdom.yaml"
+print -r -- 'purpose: Fleet fixture under love-repos.' >> "$TEST_HOME/love-repos/kingdom-seat/kingdom.yaml"
+
+print -r -- 'name: ignored-wt' > "$TEST_HOME/love-repos/_wt/temp-worktree/kingdom.yaml"
+print -r -- 'kind: ops' >> "$TEST_HOME/love-repos/_wt/temp-worktree/kingdom.yaml"
+print -r -- 'layer: os' >> "$TEST_HOME/love-repos/_wt/temp-worktree/kingdom.yaml"
+print -r -- 'domain: none' >> "$TEST_HOME/love-repos/_wt/temp-worktree/kingdom.yaml"
+print -r -- 'state: active' >> "$TEST_HOME/love-repos/_wt/temp-worktree/kingdom.yaml"
+print -r -- 'purpose: Temporary linked worktree fixture.' >> "$TEST_HOME/love-repos/_wt/temp-worktree/kingdom.yaml"
+
+commit_fixture "$TEST_HOME/love-repos/true-love"
+commit_fixture "$TEST_HOME/love-repos/kingdom-seat"
+commit_fixture "$TEST_HOME/love-repos/_wt/temp-worktree"
+typeset -r TRUE_LOVE_PATH="$(builtin cd -q -- "$TEST_HOME/love-repos/true-love" && pwd -P)"
+typeset -r SEAT_PATH="$(builtin cd -q -- "$TEST_HOME/love-repos/kingdom-seat" && pwd -P)"
+
+capture cproj --path true-love
+assert_equal 0 "$CAPTURE_STATUS" "love-repos --path failed for true-love"
+assert_equal "$TRUE_LOVE_PATH" "$CAPTURE_STDOUT" "love-repos --path returned wrong path for true-love"
+
+capture cproj --path kingdom-seat
+assert_equal 0 "$CAPTURE_STATUS" "love-repos --path failed for kingdom-seat"
+assert_equal "$SEAT_PATH" "$CAPTURE_STDOUT" "love-repos --path returned wrong path for kingdom-seat"
+
+capture cproj --json true-love
+assert_equal 0 "$CAPTURE_STATUS" "love-repos --json failed for true-love"
+print -r -- "$CAPTURE_STDOUT" | /usr/bin/jq -e '
+  length == 1
+  and .[0].layer == "soul"
+  and .[0].place == "love-repos"
+  and .[0].metadataSource == "card"
+' >/dev/null || fail "love-repos --json metadata for true-love is wrong"
+
+capture cproj --json ignored-wt
+assert_equal 0 "$CAPTURE_STATUS" "ignored _wt query failed"
+assert_equal '[]' "$CAPTURE_STDOUT" "_wt worktree leaked into discovery"
+
 print -r -- "ok - cproj machine output and fixture safety"
