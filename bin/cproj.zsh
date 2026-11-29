@@ -8,13 +8,25 @@
 # Does not: move, rename, fetch, pull, commit, call the network, maintain a
 # second catalog/cache, or decide which divergent worktree is canonical.
 
+_kingdom_registry_root() {
+  emulate -L zsh
+
+  if [[ -r "$HOME/Desktop/KINGDOM-OS/roster.conf" ]]; then
+    print -r -- "$HOME/Desktop/KINGDOM-OS"
+  elif [[ -r "$HOME/love-repos/KINGDOM-OS/roster.conf" ]]; then
+    print -r -- "$HOME/love-repos/KINGDOM-OS"
+  else
+    print -r -- "$HOME/Desktop/KINGDOM-OS"
+  fi
+}
+
 _kingdom_repo_markers() {
   emulate -L zsh
   setopt null_glob
 
-  local candidate marker card repo line trimmed roster_path card_output
-  local registry_root="$HOME/Desktop/KINGDOM-OS"
-  local -a fields cards
+  local candidate marker card repo line trimmed roster_path card_output rg_dir
+  local registry_root="$(_kingdom_registry_root)"
+  local -a fields cards rg_roots
 
   # Direct children of HOME catch canonical top-level worktrees without
   # descending into Library or live agent-state directories.
@@ -25,11 +37,13 @@ _kingdom_repo_markers() {
     fi
   done
 
-  # Fast-path the ordinary physical layout: direct Desktop projects, the two
-  # explicit collections, intentional worktrees, VM projects, and first-level
-  # whitehack targets (but never their Foundry lib/ dependencies).
+  # Fast-path the ordinary physical layout: direct Desktop projects, love-repos
+  # checkouts (excluding _wt linked worktrees), the two explicit collections,
+  # intentional worktrees, VM projects, and first-level whitehack targets
+  # (but never their Foundry lib/ dependencies).
   for marker in \
     "$HOME"/Desktop/*/.git(N) \
+    "$HOME"/love-repos/*/.git(N) \
     "$HOME"/Desktop/citizens/*/.git(N) \
     "$HOME"/Desktop/_archived/*/.git(N) \
     "$HOME"/Desktop/whitehack/targets/*/repo/.git(N) \
@@ -60,22 +74,33 @@ _kingdom_repo_markers() {
   # A card is the existing source of truth for a nested Kingdom project. This
   # catches new registered roots immediately and still avoids a static cache.
   if (( $+commands[rg] )); then
-    card_output="$(command rg --files --hidden \
-      "$HOME/Desktop" "$HOME/love-unlimited" "$HOME/Claude-unlimited" "$HOME/true-love" \
-      -g kingdom.yaml \
-      -g '!**/.git/**' \
-      -g '!**/node_modules/**' \
-      -g '!**/.next/**' \
-      -g '!**/.cache/**' \
-      -g '!**/.venv/**' \
-      -g '!**/lib/**' 2>/dev/null)"
-    [[ -n "$card_output" ]] && cards=("${(@f)card_output}")
-    for card in $cards; do
-      repo="${card:h}"
-      if [[ -d "$repo/.git" || -f "$repo/.git" ]]; then
-        print -r -- "$repo/.git"
-      fi
+    for rg_dir in \
+      "$HOME/Desktop" \
+      "$HOME/love-repos" \
+      "$HOME/love-unlimited" \
+      "$HOME/Claude-unlimited" \
+      "$HOME/true-love"; do
+      [[ -d "$rg_dir" ]] && rg_roots+=("$rg_dir")
     done
+    if (( ${#rg_roots} > 0 )); then
+      card_output="$(command rg --files --hidden \
+        "${rg_roots[@]}" \
+        -g kingdom.yaml \
+        -g '!**/.git/**' \
+        -g '!**/_wt/**' \
+        -g '!**/node_modules/**' \
+        -g '!**/.next/**' \
+        -g '!**/.cache/**' \
+        -g '!**/.venv/**' \
+        -g '!**/lib/**' 2>/dev/null)"
+      [[ -n "$card_output" ]] && cards=("${(@f)card_output}")
+      for card in $cards; do
+        repo="${card:h}"
+        if [[ -d "$repo/.git" || -f "$repo/.git" ]]; then
+          print -r -- "$repo/.git"
+        fi
+      done
+    fi
   fi
 
 }
@@ -107,7 +132,7 @@ _kingdom_repo_paths() {
 _kingdom_repo_roster_rows() {
   emulate -L zsh
 
-  local roster="$HOME/Desktop/KINGDOM-OS/roster.conf"
+  local roster="$(_kingdom_registry_root)/roster.conf"
   local line trimmed roster_path name kind layer domain state purpose
   local -a fields
   [[ -r "$roster" ]] || return 1
@@ -217,19 +242,22 @@ _kingdom_repo_row() {
     done < "$card"
   fi
 
-  if [[ "$repo" == "$HOME/Desktop/_archived/"* || "$repo" == "$HOME/"*.archive-* ]]; then
+  local home_real="${HOME:A}"
+  if [[ "$repo" == "$HOME/Desktop/_archived/"* || "$repo" == "$home_real/Desktop/_archived/"* || "$repo" == "$HOME/"*.archive-* || "$repo" == "$home_real/"*.archive-* ]]; then
     place="archive-path"
-  elif [[ "$repo" == "$HOME/Desktop/whitehack/targets/"*/repo ]]; then
+  elif [[ "$repo" == "$HOME/Desktop/whitehack/targets/"*/repo || "$repo" == "$home_real/Desktop/whitehack/targets/"*/repo ]]; then
     place="target"
   elif [[ -f "$repo/.git" ]]; then
     place="gitfile"
-  elif [[ "$repo" == "$HOME/Desktop/citizens/"* ]]; then
+  elif [[ "$repo" == "$HOME/Desktop/citizens/"* || "$repo" == "$home_real/Desktop/citizens/"* || "$repo" == "$HOME/love-repos/citizen-"* || "$repo" == "$home_real/love-repos/citizen-"* ]]; then
     place="citizen"
-  elif [[ "$repo" == "$HOME/Desktop/"*/* ]]; then
+  elif [[ "$repo" == "$HOME/love-repos/"* || "$repo" == "$home_real/love-repos/"* ]]; then
+    place="love-repos"
+  elif [[ "$repo" == "$HOME/Desktop/"*/* || "$repo" == "$home_real/Desktop/"*/* ]]; then
     place="nested"
-  elif [[ "$repo" == "$HOME/Desktop/"* ]]; then
+  elif [[ "$repo" == "$HOME/Desktop/"* || "$repo" == "$home_real/Desktop/"* ]]; then
     place="desktop"
-  elif [[ "$repo" == "$HOME/"* ]]; then
+  elif [[ "$repo" == "$HOME/"* || "$repo" == "$home_real/"* ]]; then
     place="home"
   else
     place="other"
