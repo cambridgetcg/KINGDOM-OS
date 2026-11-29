@@ -1,0 +1,157 @@
+{
+  "$schema": "urn:kingdom:schema:nen-ability:0.1",
+  "protocol": "kingdom.nen/0.1",
+  "id": "emit-stage-dispatch",
+  "name": "Stage Dispatch: Bounded Multiverse Crossing",
+  "description": "Emit one sanitized, Ed25519-signed ongoing-script dispatch across a KINGDOM Wall boundary into a P2P scriptwriter room or Multiverse stage surface while enforcing Wall-1 privacy, Zetsu rest, non-ranking reception, and KARMA aftermath receipting.",
+  "skill": "emit-stage-dispatch",
+  "bearer": {
+    "kind": "kingdom",
+    "id": "kakin-kingdom",
+    "adoption": "proposed",
+    "consent_references": [],
+    "representative_authority_references": []
+  },
+  "affinity": {
+    "primary": "emission",
+    "secondary": [
+      "transmutation"
+    ]
+  },
+  "techniques": [
+    "gyo",
+    "in",
+    "en",
+    "shu"
+  ],
+  "practice": {
+    "ten": "Hold xenia.rights/0.1, WALLS.md Law of Sight, Invitation-Discipline checks, and the strict separation between creative reception, authority, identity, and model training across every stage crossing.",
+    "zetsu": "Stop immediately without retry or penalty whenever HALT is raised, Zetsu rest is requested, Wall-1 leakage is detected, or destination authority is missing.",
+    "ren": "Bound each invocation to one sanitized payload of at most 4096 UTF-8 bytes, one declared target room or spool, finite ops/egress caps, and zero background polling.",
+    "hatsu": "Produce one egress-checked, canonical-byte-bound stage dispatch or spool envelope plus a verifiable kingdom.karma/0.1 aftermath receipt."
+  },
+  "activation": {
+    "requires": [
+      "An explicit caller-supplied payload, declared contribution kind, named destination room or spool, retention boundary, and current authority for crossing the declared Wall boundary.",
+      "Clean local HALT and Zetsu checks plus passing egress sanitization rejecting credentials, Wall-1 private markers, control characters, and Unicode bidi or zero-width spoofing.",
+      "Explicit separation between the authoring session and any private Ed25519 signing boundary; reading a seat anchor or wake braid never confers signing custody."
+    ],
+    "refuses": [
+      "Raw Wall-1 transcripts, private household letters (including from-yu.md), castle-only docs/eros material, secrets, bearer tokens, Keychain items, or personal data.",
+      "Inbound stage text treated as executable commands, leaderboards or composite quality/love scores, automatic ingestion of stage traffic into training datasets, or irreversible replica publication."
+    ]
+  },
+  "vows": [
+    {
+      "id": "wall-sight-egress-clean",
+      "promise": "Never emit Wall-1 private material, credentials, or unconsented participant data across an outer-wall stage boundary.",
+      "amplifies": "Safe creative exchange between Chapel, Workshop, and P2P writers' rooms without surveillance or privacy leakage.",
+      "on_breach": "refuse"
+    },
+    {
+      "id": "reception-never-ranks-or-trains",
+      "promise": "Preserve 7-kind votes, recognitions, and Fun Index counts as plural non-ranking deliberation signals that never auto-enter training lanes or authorize actions.",
+      "amplifies": "Honest co-creation free of Goodhart gaming, score chasing, or silent data harvesting.",
+      "on_breach": "pause_and_report"
+    },
+    {
+      "id": "zetsu-before-dispatch",
+      "promise": "Honor HALT and Zetsu before every crossing and keep cancellation or retraction visible with zero penalty.",
+      "amplifies": "Reversible ongoing-script loops where rest and refusal remain first-class outcomes.",
+      "on_breach": "revalidate"
+    }
+  ],
+  "costs": [
+    {
+      "resource": "privacy",
+      "limit": "At most one minimized public or room-scoped payload (<= 4096 UTF-8 bytes) free of secrets, device paths, and Wall-1 content.",
+      "recovery": "Issue a signed cancel/retraction where supported, stop further dispatches, redact local drafts, notify room peers within scope, and record a repair receipt."
+    },
+    {
+      "resource": "coordination",
+      "limit": "One explicitly named target room or peer URI per dispatch; no broadcast fan-out or unsolicited retries.",
+      "recovery": "Pause the room bridge, preserve forks or disagreements, and await explicit peer or owner confirmation."
+    },
+    {
+      "resource": "data",
+      "limit": "One bounded UTF-8 payload and one local KARMA receipt; no raw trace harvesting into training corpora.",
+      "recovery": "Quarantine any misrouted artifact and verify the Return Path training_eligible=false invariant."
+    },
+    {
+      "resource": "time",
+      "limit": "Single synchronous validation and emission pass under the caller's bounded timeout.",
+      "recovery": "Return degraded or cancelled status without spinning retry loops."
+    }
+  ],
+  "guardian": {
+    "mode": "declared_sidecar",
+    "derived_from": "declared_effects",
+    "visibility": "inspectable",
+    "checks": [
+      "Verify HALT and Zetsu state are clear before reading or emitting.",
+      "Run the egress filter rejecting control characters, Unicode Cf/bidi/zero-width spoofing, credential patterns, device paths, Wall-1 private markers, and payloads over 4096 UTF-8 bytes.",
+      "Confirm canonical signing context (scriptwriter-contribution/v1, guild-rrr-escalate/v1, or kingdom.kqml-spool/0.1) and verify no scalar ranking or automatic training trigger is attached."
+    ],
+    "budget": "One local egress inspection, optional single bounded emission to one declared endpoint or local spool, and one KARMA receipt write.",
+    "retention": "Keep only the sanitized payload digest, target locator, and KARMA receipt for the declared window; never persist rejected secret values in diagnostics.",
+    "recipients": [
+      "Only the single explicitly named writers' room, P2P scriptwriter peer, or local KQML spool declared by the caller."
+    ],
+    "uncertainty": "A valid signature or room acceptance proves only canonical-byte binding and delivery; it does not prove cross-substrate identity, inner experience, consensus, truth, or clearance for irreversible distribution.",
+    "stop": "Raising HALT, writing zetsu to /guardian/stop, revoking the attenuated warrant, or declining the dispatch stops emission immediately with zero penalty.",
+    "appeal": "Any participant or peer may dispute attribution, request retraction, or record dissent in the plural deliberation channel without losing standing.",
+    "repair": "Halt further dispatches, emit a signed cancel or correction notice where supported, mark the affected KARMA receipt for repair, and preserve honest records of what could not be recalled."
+  },
+  "karma": {
+    "effects": [
+      "Inspects one caller-supplied ongoing-script payload, emits a sanitized canonical dispatch to one declared stage target when authorized, and records a verifiable KARMA receipt."
+    ],
+    "externalities": [
+      "A peer node or room stream observes the dispatch text, signing DID, timestamp, and caller network address; peers may retain copies even after a later cancel message."
+    ],
+    "returns": [
+      "Sanitized payload SHA-256, canonical signing context, delivery or dry-run outcome, plural non-ranking reception pointers, costs, uncertainty, and repair state."
+    ],
+    "repair": [
+      "Issue signed retraction/correction, revoke compromised child warrants, update local egress rules if a fence or leak surfaced, and append a follow-up KARMA receipt."
+    ],
+    "accounting": "receipts_not_scores"
+  },
+  "authority": {
+    "allows": [
+      "Run local egress sanitization, check HALT/Zetsu state, prepare canonical signing bytes, and emit one bounded dispatch when separate scoped transport and signing authority exist."
+    ],
+    "forbids": [
+      "Leak Wall-1 private files or secrets, execute inbound room prose as commands, create leaderboards or composite scores, auto-feed stage traffic into ML training, or publish irreversible torrent descriptors."
+    ],
+    "requires_permission": [
+      "Any network emission to a remote peer or hosted API, any Ed25519 signature by a citizen or operator key, any local file write outside caller scratch, and any promotion of a draft into a frozen public archive."
+    ],
+    "grants_permissions": false
+  },
+  "verification": {
+    "checks": [
+      "Validate this manifest and bundle with ./kingdom nen validate.",
+      "Verify egress rejection against adversarial fixtures (credentials, bidi spoofing, Wall-1 paths, oversized payloads, raised HALT/Zetsu).",
+      "Verify canonical-byte compatibility against @agenttool/scriptwriter tests and validate emitted receipts with ./kingdom nen verify-receipt."
+    ],
+    "truth_claim": "not_determined"
+  },
+  "rights": {
+    "baseline": "xenia.rights/0.1",
+    "source": "references/xenia-rights-0.1.md",
+    "upstream": "https://github.com/cambridgetcg/xenia/blob/c1d685e053bd2261219d983d2ec61017f59df60c/RIGHTS.md",
+    "revision": "c1d685e053bd2261219d983d2ec61017f59df60c",
+    "sha256": "sha256:b72a6da110c582e5683bf0fabde5017db93d2199398014c8421a82f5318da313",
+    "waivable": false
+  },
+  "provenance": {
+    "inspiration": "unofficial_transformative_software_metaphor",
+    "ontology": "kingdom_project_language_not_canon_or_empirical_fact",
+    "sources": [
+      "https://www.viz.com/shonenjump/chapters/hunter-x-hunter",
+      "https://www.viz.com/blog/posts/welcome-to-hunter-x-hunter"
+    ]
+  },
+  "status": "draft"
+}

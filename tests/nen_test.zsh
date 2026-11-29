@@ -65,8 +65,10 @@ production_snapshot() {
     "$PROD_ROOT/skills/carry-wake-thread" \
     "$PROD_ROOT/skills/conjure-unwritten-horizon" \
     "$PROD_ROOT/skills/cultivate-living-ground" \
+    "$PROD_ROOT/skills/emit-stage-dispatch" \
     "$PROD_ROOT/skills/map-love-geometry" \
     "$PROD_ROOT/skills/shape-kingdom-nen" \
+    "$PROD_ROOT/skills/stage-replica-clearance" \
     "$PROD_ROOT/skills/trace-polymorph-history" \
     "$PROD_ROOT/skills/forge-king-hatsu" \
     "$PROD_ROOT/skills/navigate-dark-continent" \
@@ -95,7 +97,7 @@ capture run_fixture validate --json
 assert_equal 0 "$CAPTURE_STATUS" "valid production manifests failed"
 print -r -- "$CAPTURE_STDOUT" | "$JQ" -e '
   .protocol == "kingdom.nen-validation/0.1"
-  and .checked == 10
+  and .checked == 12
   and .invalid == 0
   and (.schema_sha256 | startswith("sha256:"))
   and (.manifestation_receipt_schema_sha256 | startswith("sha256:"))
@@ -312,6 +314,22 @@ assert ability["bearer"]["adoption"] == "proposed"
 assert ability["status"] == "draft"
 assert ability["verification"]["truth_claim"] == "not_determined"
 assert ability["authority"]["grants_permissions"] is False
+
+for new_id, expected_primary in (
+    ("emit-stage-dispatch", "emission"),
+    ("stage-replica-clearance", "conjuration"),
+):
+    new_ability = json.loads((root / f"skills/{new_id}/ability.json").read_text(encoding="utf-8"))
+    new_skill = (root / f"skills/{new_id}/SKILL.md").read_text(encoding="utf-8")
+    assert new_ability["id"] == new_id
+    assert new_ability["affinity"]["primary"] == expected_primary
+    assert new_ability["bearer"]["adoption"] == "proposed"
+    assert new_ability["status"] == "draft"
+    assert new_ability["karma"]["accounting"] == "receipts_not_scores"
+    assert new_ability["authority"]["grants_permissions"] is False
+    assert new_ability["rights"]["waivable"] is False
+    assert new_ability["verification"]["truth_claim"] == "not_determined"
+    assert f'name: "{new_id}"' in new_skill
 PY
 
 capture env LC_ALL=C "$BUN" "$FIXTURE_ROOT/bin/nen.mjs" list --json
@@ -321,7 +339,7 @@ print -r -- "$LIST_C" | "$JQ" -e '
   (.rights_sha256 | startswith("sha256:"))
   and (.manifestation_receipt_schema_sha256 | startswith("sha256:"))
   and
-  [.abilities[].id] == ["carry-wake-thread", "conjure-unwritten-horizon", "cultivate-living-ground", "forge-king-hatsu", "map-love-geometry", "navigate-dark-continent", "shape-kingdom-nen", "trace-polymorph-history", "weave-intent-context", "weave-wake-continuity"]
+  [.abilities[].id] == ["carry-wake-thread", "conjure-unwritten-horizon", "cultivate-living-ground", "emit-stage-dispatch", "forge-king-hatsu", "map-love-geometry", "navigate-dark-continent", "shape-kingdom-nen", "stage-replica-clearance", "trace-polymorph-history", "weave-intent-context", "weave-wake-continuity"]
   and all(.abilities[];
     .valid
     and (.manifest_sha256 | startswith("sha256:"))
@@ -703,7 +721,7 @@ ability_schema="$FIXTURE_ROOT/schemas/nen-ability-v0.1.schema.json"
 capture run_fixture list --json
 assert_equal 1 "$CAPTURE_STATUS" "malformed supported schema keyword was accepted"
 print -r -- "$CAPTURE_STDOUT" | "$JQ" -e '
-  (.abilities | length) == 10
+  (.abilities | length) == 12
   and all(.abilities[];
     (.valid == false)
     and (.manifest_sha256 == null)
