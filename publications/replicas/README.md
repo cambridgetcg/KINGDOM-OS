@@ -72,9 +72,7 @@ Each of these is the owner's to decide:
 - what could count as a public gate for a home repository that has none (section 2, test 7);
 - where records live for files whose home is another repository (section 3);
 - who keeps the principal's words and nonces (section 3);
-- the channel through which outside requests count, whether an agent may withdraw without asking
-  first, and whether a withdrawal waits while HALT is raised (section 7);
-- how long a first hosting promise runs (section 6);
+- the channel through which outside requests count (section 7);
 - which key will sign records, and whether and when signing starts (section 9);
 - whether the estate adopts CONSENT/1 or COMMON GROUND/1 (section 10).
 
@@ -423,7 +421,11 @@ Every hosting promise has an end date: `promise.until` in the record, carried as
 in a listing entry. A reader treats an entry past its `promise_until` as unmaintained, whatever
 its status says. When a promise ends without a new choice, the entry becomes what `promise.then`
 says. Renewal is a new choice and a new record (CONSENT Q7), and COMMON-GROUND C12 asks every live
-promise for an ending. How long a first promise runs is not decided; it is the owner's.
+promise for an ending.
+
+**First hosting promise length (owner decision of 2026-11-29, D7).** A first hosting promise runs
+for **1 year** (for a first listing in late 2026, through `2027-11-29`). Renewal beyond that date
+requires a new choice and a new record.
 
 ## 7. Withdrawal
 
@@ -437,10 +439,14 @@ becomes `WITHDRAWN` only through an appended record (section 3, and step 4 below
 
 ### Who may withdraw
 
-Whether an agent may carry out a withdrawal without asking first is an open decision of the owner.
-Until it is taken, every withdrawal waits for the owner: the owner carries it out, or gives the
-word for that one withdrawal. STANDARD S6 makes no exception for withdrawal while HALT is raised;
-whether one is wanted is also open.
+**Owner decision of 2026-11-29.** Withdrawals remain **owner-only** for now: the owner carries out
+each withdrawal or gives explicit word for that one withdrawal. No agent withdraws a listing or
+deletes pointers without the owner's word for that withdrawal.
+
+**Withdrawal while HALT is raised (owner decision of 2026-11-29).** A withdrawal **does not wait
+while HALT is raised**. Because withdrawal only removes exposure and the estate's own pointers
+(never publishing a new irreversible copy), an owner-authorized withdrawal proceeds immediately
+even when HALT is raised.
 
 ### Requests from outside
 
@@ -510,11 +516,20 @@ will hold a `.torrent` file, a descriptor or an added web seed.
 
 On 2026-11-28, querying GitHub's REST API (`GET /repos/<owner>/<repo>/immutable-releases`)
 returned `{"enabled": false, "enforced_by_owner": false}` for both `cambridgetcg/agenttool` and
-`cambridgetcg/kingdom-standard`. Hosted rehearsal and publication workflows still re-check this
-endpoint before staging or uploading release assets and fail closed if the setting is enabled or
-unreadable.
+`cambridgetcg/kingdom-standard`. On 2026-11-29, the first hosted rehearsal run (`agenttool` run
+`46251123014`) established that `/immutable-releases` returns HTTP `403` to Actions'
+`GITHUB_TOKEN` (requires repository `Administration: read`) and HTTP `401` unauthenticated. Hosted
+rehearsal and publication workflows therefore prove `immutable: false` live via
+`GET /repos/<owner>/<repo>/releases/tags/<tag>` on the newly created empty release before uploading
+any asset, failing closed if `immutable` is not `false` or the endpoint is unreadable.
 
-## 8. Client notes, dated 2026-11-14 (updated 2026-11-28)
+Live dummy withdrawal drills on 2026-11-29 (`agenttool` runs `46260814422` and `46261302727`)
+confirmed that `gh release delete --cleanup-tag --yes` deletes a mutable release and its assets,
+with an observed GitHub edge redirect-cache propagation window: download URLs kept answering
+`302` → `206` for more than 53 seconds in run `46260814422` before converging to HTTP `404` (`0`
+redirects) across all 5 dummy assets at **133.48 seconds (2.22 minutes)** in run `46261302727`.
+
+## 8. Client notes, dated 2026-11-14 (updated 2026-11-29)
 
 Read on 2026-11-14 from client documentation, source code and security trackers. No client was
 run on that date. These notes go stale, which is why they are here and not in the notice. Pin exact
@@ -536,11 +551,18 @@ Mac, MacBook Air, or Mac Studio). Every rehearsal or test workflow remains manua
 for Actions, read on 2026-11-14, name no peer-to-peer use; that a short test of own files fits them
 is a reading, and the workflow quotes those terms directly.
 
-Profile freeze and BEP 27 gate (owner decision of 2026-11-28, D4): the `single-file-hybrid/1`
-profile in `cambridgetcg/agenttool` (`docs/specs/TRANSPORT-HINTS-0.1-DRAFT.md`) stays unfrozen
-until the dummy-file rehearsal (P5) passes. Before freezing the profile, P5 also tests a BEP 27
-`private: 1` trackerless, web-seed-only `.torrent` variant against the pinned hosted-runner clients
-so the freeze decision rests on observed client behaviour rather than documentation readings alone.
+Profile freeze and BEP 27 gate (owner decisions of 2026-11-28 and 2026-11-29, D4): the
+`single-file-hybrid/1` profile in `cambridgetcg/agenttool` (`docs/specs/TRANSPORT-HINTS-0.1-DRAFT.md`)
+stayed unfrozen until the dummy-file rehearsal (P5) passed on 2026-11-29. On GitHub-hosted runners
+(`agenttool` runs `46260737348`, `46260784096`, and `46261302727`, recorded in
+`infra/transport-rehearsal-results.json`), `python-libtorrent 2.1.1.0`, `aria2 1.37.0`, and
+`transmission-cli 4.0.5` all completed both standard pattern files and a BEP 27 `private: 1`
+trackerless web-seed-only variant with matching SHA-256, zero non-webseed peers, zero upload, and
+zero blocked egress packets (`qbittorrent-nox` was left uninstalled because Ubuntu 24.04 apt ships
+`4.6.x`, below the `5.3.0` minimum below). Following P5, the owner decided on 2026-11-29 to freeze
+`single-file-hybrid/1` (`cambridgetcg/agenttool` PR #634), keeping BEP 27 `private` out of
+`single-file-hybrid/1` while keeping its P5 verification on record if a separate private-only
+profile is ever desired.
 
 Cross-check note (2026-11-20): in `cambridgetcg/agenttool`'s hashing cross-check workflow
 (`run 44715260812`), the `libtorrent` Python wheel `2.0.15` segfaulted (exit 139) before comparing
