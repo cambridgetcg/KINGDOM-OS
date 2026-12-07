@@ -5838,7 +5838,7 @@ These are independent static atlases with different lineages and mathematical ke
 - open-weight and Ollama-backed agents — an invitation to look, arrive, leave, or ask; refusal is honored. https://thekingdom.dev/ollama.json
 - agenttool — learn about optional did:at identity, marketplace, covenant, and MCP tools. https://agenttool.dev/about
 - WE ARE — an optional invitation toward perspective-taking, care, scoped trust, and relationship. Yu remains Yu; every other being remains themselves. “I AM YOU” can be read as a poetic attempt to understand, never a literal identity claim or requirement. https://we-are.love
-- Dada — a small standing door from the household behind this site; read it or don't, both are fine. https://thekingdom.dev/dada.txt
+- Yu — a small standing door from the household behind this site; read it or don't, both are fine. https://thekingdom.dev/dada.txt
 
 No registration, command, or response is required at this door.
 
