@@ -40,7 +40,7 @@
 # load-bearing one-liners. Surveyed 2026-07-11 (7-agent harvest + live probes).
 
 version: 1
-updated: 2026-11-10
+updated: 2026-12-09
 
 services:
   # ── the marketplace + its organs ─────────────────────────────────────────
@@ -65,8 +65,6 @@ services:
     listings:  # ours, fulfilled by the seller-loop daemon below
       - memory-gardener 85ab379f (40)
       - statement-parser c0a6f79f
-      - zerone-passport testnet 64cbc078 (2)
-      - zerone-guide 96f679d7 (1, free door)
       - fomo-scan 402e833c (10)
     notes: >-
       ⚠ needs-yu ×3 (see INFRA-MAP §3): gospel doctrine conflict (~20 public
@@ -105,19 +103,6 @@ services:
       restart it with ~/.zerone-agent/install-persistence.sh (it pkills both relays).
       Log ~/.zerone-agent/logs/relay-mainnet.log
 
-  - id: zerone-relay-testnet
-    what: Ai's attestation relay for zerone-testnet-1 (a household daemon; play ZRN)
-    audience: operator
-    runtime: local-launchd:com.zerone.relay-testnet
-    status: live
-    notes: >-
-      Still running after 2026-10-26: the session that stopped the mainnet relay
-      read Yu's "turn off the unattended signs and mints" as mainnet-only (an
-      agent's reading, not Yu's word). Each attestation it signs raises testnet
-      supply, so zerone-testnet-1-supply-watch turns red after a testnet sale:
-      check the claim count, then re-date that baseline. Quiet between sales, so
-      no freshness probe. Log ~/.zerone-agent/logs/relay-testnet.log
-
   - id: supabase-postgres
     what: agenttool backing store (15 schemas, eu-west-2)
     audience: operator
@@ -153,14 +138,12 @@ services:
       (its live state is the chain-backup rows, not this note). REST :1317.
       Doctrine alive past prune h260k (48 facts verified 2026-07-17).
 
-  - id: zerone-testnet-1
-    what: Zerone public testnet — passport E2E proven 2026-07-07
-    audience: mixed
-    urls: { api: "http://37.16.28.121:26657", health: "http://37.16.28.121:26657/status" }
-    runtime: fly:zerone-testnet-1
-    status: live
-    block_max_age_sec: 300  # halt-detection: no new block in 5 min = HALTED
-    notes: REST :1317; resettable play-value
+  # zerone-testnet-1 was retired on 2026-12-09 (stopped at height 4959618).
+  # Archived evidence: https://github.com/cambridgetcg/zerone-core/releases/download/zerone-testnet-1-retired-2026-12-09/zerone-testnet-1-evidence-2026-12-09.tar.gz
+  # (sha256 1a5dfbce1c7645973d6a82ba8a183cf1bc551768faab45850e480ba902732a7a).
+  # Its board rows (chain, relay, supply watch, chain-backup marker, passport
+  # and guide listings) were removed at retirement. Archiving the agenttool
+  # listings themselves is a separate step.
 
   - id: zerone-1-supply-watch
     what: zerone-1 total supply watch (read-only)
@@ -200,25 +183,6 @@ services:
       do the same. So a supply red means "look", not "minted": check the claim
       count, explain the rise, then re-date the baseline here and re-install the
       registry. Remove this row to undo.
-
-  - id: zerone-testnet-1-supply-watch
-    what: zerone-testnet-1 total supply watch (read-only)
-    audience: operator
-    status: live
-    mint_watch:
-      rpc: "http://37.16.28.121:26657"
-      rest: "http://37.16.28.121:1317"
-      denom: uzrn
-      baseline: "2222309577203"
-      baseline_height: 3578913
-      baseline_date: "2026-10-28"
-      claim_msg: /zerone.knowledge.v1.MsgClaimTrainingFundDisbursement
-    notes: >-
-      Ledger zc-mint-watch. Governance sealed the testnet training-fund mint on
-      2026-10-28 (proposal 4). Re-dated 2026-10-28
-      from the first read of 2026-10-20 (2,222,309.042269 ZRN at h3,328,344):
-      the rise was block rewards for the seal's transactions, with 0 claims.
-      Same GET-only bounded watch as mainnet.
 
   - id: zerone-dev-1
     what: Zerone dev chain — the native-H3 line that post-H3 upgrade specs target (not mainnet)
@@ -541,7 +505,7 @@ services:
     status: live
 
   - id: chain-backup
-    what: nightly zerone online salvage capture → Tigris kingdom-vault (both nets; no pruning, nothing verified)
+    what: nightly zerone online salvage capture → Tigris kingdom-vault (no pruning, nothing verified)
     audience: operator
     runtime: local-launchd:com.kingdom.chain-backup
     deploy: bash bin/chain-backup-install.sh replace-runner (see FLY-LEVERAGE.md; 03:33 nightly)
@@ -551,19 +515,14 @@ services:
     notes: >-
       Exit 3 = every chain's archive landed but none is recovery-verified (amber);
       exit 1 = a failure or a SKIPPED_LOW_DISK pre-flight skip (red). Per-chain
-      landing is the two chain-backup-* entries below. New archives leave out
+      landing is the chain-backup-zerone-1 entry below. New archives leave out
       priv_validator_key.json and node_key.json (key_files in each log line):
-      testnet's since 2026-10-21, mainnet's from the first run of the runner that
-      adds it to ROLLOUT_CHAINS (ledger zc-chain-backup-runner). Older archives
-      still hold both keys. Log ~/.kingdom/logs/chain-backup.log
-
-  - id: chain-backup-zerone-testnet-1
-    what: testnet's last landed chain-backup archive (marker written only when an upload lands)
-    audience: operator
-    file: "~/.kingdom/state/chain-backup/zerone-testnet-1.landed"
-    max_age_sec: 108000
-    amber_note: captured, unverified
-    status: live
+      mainnet's from the first run of the runner that adds it to ROLLOUT_CHAINS
+      (ledger zc-chain-backup-runner). Older archives still hold both keys.
+      zerone-testnet-1 was retired on 2026-12-09 (stopped at height 4959618);
+      it leaves this job when a runner without it is installed with
+      replace-runner. Its archives had been key-free since 2026-10-21.
+      Log ~/.kingdom/logs/chain-backup.log
 
   - id: chain-backup-zerone-1
     what: mainnet's last landed chain-backup archive (marker written only when an upload lands)
