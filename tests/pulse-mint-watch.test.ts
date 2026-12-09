@@ -213,8 +213,8 @@ describe("registry mint watch rows", () => {
   const registry = Bun.YAML.parse(readFileSync(join(ROOT, "REGISTRY.yaml"), "utf8")) as { services: any[] };
   const rows = registry.services.filter((s) => s.mint_watch);
 
-  test("both chains are watched, read-only, from a dated baseline", () => {
-    expect(rows.map((s) => s.id).sort()).toEqual(["zerone-1-supply-watch", "zerone-testnet-1-supply-watch"]);
+  test("mainnet is watched, read-only, from a dated baseline (zerone-testnet-1 retired 2026-12-09)", () => {
+    expect(rows.map((s) => s.id).sort()).toEqual(["zerone-1-supply-watch"]);
     for (const row of rows) {
       expect(row.status).toBe("live");
       expect(row.urls).toBeUndefined(); // keeps the row out of HTTP probes and the public MCP embed's URLs
