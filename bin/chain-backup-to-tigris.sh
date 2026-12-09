@@ -15,7 +15,7 @@ BUCKET="${BUCKET:-kingdom-vault}"
 AWS_ENDPOINT_URL_S3="${AWS_ENDPOINT_URL_S3:-https://fly.storage.tigris.dev}"
 
 # Validate before date, temporary files, archiving, credential use or networking.
-if [ "$#" -ne 0 ] || [[ ! "$CHAIN" =~ ^(zerone-1|zerone-testnet-1)$ ]] ||
+if [ "$#" -ne 0 ] || [[ ! "$CHAIN" =~ ^zerone-1$ ]] ||
    [[ ! "$BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]] ||
    [[ "$DATA_DIR" != /* || "$DATA_DIR" =~ ^/+$ || "$DATA_DIR" == *$'\n'* ]] ||
    [[ ! "$AWS_ENDPOINT_URL_S3" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?/?$ ]]; then
