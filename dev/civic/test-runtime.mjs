@@ -112,13 +112,65 @@ try {
   const bootstrap = async (display_name, mode = "bearer") => api("POST", "/participants", {
     body: { display_name, mode, acknowledge_control: true }, origin: mode === "cookie" ? "http://localhost" : undefined, expected: 201,
   });
-  const alice = (await bootstrap("Local fixture 同名")).data;
-  const bob = (await bootstrap("Local fixture 同名")).data;
+  const me = async (token) => (await api("GET", "/me", { token, expected: 200 })).data;
+
+  // 兩個獨立 bearer 訪客。第二位只靠公開清單揀一條未有回覆嘅問題。
+  assert.equal(status.policy.requires_citizenship_to_speak, false);
+  assert.equal(status.policy.verifies_identity, false);
+  assert.deepEqual(status.policy.external_capabilities_granted, []);
+  const alice = (await bootstrap("本地測試 · 候鳥")).data;
   assert.ok(typeof alice.token === "string" && alice.token.length >= 32, "一次性控制匙存在");
+  const question = { kind: "seek", body: "第一次到訪，有咩可以留低畀下一位？", parent_id: null, publish: true, consent_version: "0.1" };
+  const draft = await api("POST", "/messages", { token: alice.token, body: { ...question, publish: false }, expected: 400 });
+  assert.equal(draft.data.error.code, "publication_required");
+  assert.equal((await api("GET", "/messages", { expected: 200 })).data.items.length, 0);
+  const posted = (await api("POST", "/messages", { token: alice.token, body: question, expected: 201 })).data.message;
+  const unanswered = async () => (await api("GET", "/messages?kind=seek", { expected: 200 })).data.items
+    .filter((item) => !item.deleted && item.reply_count === 0);
+  const [found] = await unanswered();
+  assert.ok(found, "公開清單有一條未回覆嘅問題");
+  assert.equal(found.id, posted.id);
+  assert.equal(found.author_id, alice.participant.id);
+  assert.equal(found.author_name, alice.participant.display_name);
+  assert.equal(found.body, question.body);
+
+  const bob = (await bootstrap("本地測試 · 候鳥")).data;
+  assert.equal(alice.participant.display_name, bob.participant.display_name);
   assert.notEqual(alice.participant.id, bob.participant.id);
   record("同名 participant 可以並存，唔冒認同一身份");
 
-  const me = async (token) => (await api("GET", "/me", { token, expected: 200 })).data;
+  const answer = { kind: "offer", body: "留低一條你仲想知道答案嘅問題。", parent_id: found.id, publish: true, consent_version: "0.1" };
+  const sent = (await api("POST", "/messages", { token: bob.token, body: answer, expected: 201 })).data.message;
+  assert.equal((await me(alice.token)).citizenship, null);
+  assert.equal((await me(bob.token)).citizenship, null);
+  assert.equal((await unanswered()).length, 0);
+
+  // 再訪只需記低原帖 ID，唔需要分享控制匙或事先知道回覆 ID。
+  const readMessage = async (id) => (await api("GET", `/messages/${id}`, { expected: 200 })).data.message;
+  const thread = await readMessage(posted.id);
+  assert.equal(thread.reply_count, 1);
+  const [received] = (await api("GET", `/messages?parent_id=${thread.id}`, { expected: 200 })).data.items;
+  assert.ok(received, "按原帖 ID 讀到回覆");
+  assert.equal(received.id, sent.id);
+  assert.equal(received.parent_id, posted.id);
+  assert.equal(received.author_id, bob.participant.id);
+  assert.equal(received.body, answer.body);
+  assert.equal(received.expires_at, thread.expires_at);
+  record("兩位 bearer 訪客毋須入籍，明確發問同回覆，再訪按原帖 ID 搵返對話");
+
+  await api("DELETE", `/messages/${received.id}`, { token: alice.token, revision: received.revision, expected: 403 });
+  await api("DELETE", `/messages/${thread.id}`, { token: alice.token, revision: thread.revision, expected: 200 });
+  const withdrawn = await readMessage(thread.id);
+  assert.equal(withdrawn.deleted, true);
+  assert.equal(withdrawn.body, null);
+  assert.equal(withdrawn.author_id, null);
+  assert.equal(withdrawn.author_name, null);
+  assert.equal((await readMessage(received.id)).body, answer.body);
+  await api("DELETE", `/messages/${received.id}`, { token: bob.token, revision: received.revision, expected: 200 });
+  await api("GET", `/messages/${thread.id}`, { expected: 404 });
+  await api("GET", `/messages/${received.id}`, { expected: 404 });
+  record("開帖者即使同名都刪唔到人哋嘅回覆，各自撤回後對話先消失");
+
   const profile = (listed) => ({ display_name: "本地測試同行", becoming: "認識一個地方", offer: "寫測試", seek: "同行", contact_url: "https://example.test/hello", listed, declare: true, consent_version: "0.1" });
   let aliceMe = await me(alice.token);
   await api("PUT", "/me/citizenship", { token: alice.token, revision: aliceMe.citizenship_revision, body: profile(true), expected: 200 });

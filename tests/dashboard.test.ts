@@ -172,7 +172,7 @@ test("isolated build writes exactly the public dashboard and compact entry outpu
   const root = await mkdtemp(join(tmpdir(), "kingdom-dashboard-synthetic-"));
   const repo = join(import.meta.dir, "..");
   try {
-    for (const name of ["pages-content/civic/dashboard.css", "pages-content/civic/dashboard.js", "bin/wayfinder.ts"]) {
+    for (const name of ["pages-content/civic/dashboard.css", "pages-content/civic/dashboard.js", "pages-content/civic/guestbook.js", "bin/wayfinder.ts"]) {
       await mkdir(dirname(join(root, name)), { recursive: true }); await copyFile(join(repo, name), join(root, name));
     }
     const outputs = await buildDashboard({ root, machine, wayfinder: {}, legacyHtml: '<section id="old-room">' });

@@ -15,7 +15,7 @@ describe("Civic public build compatibility", () => {
     try {
       const roots = [join(temporary, "checkout-a"), join(temporary, "different-worktree")];
       for (const root of roots) {
-        for (const relative of ["pages-content/civic/dashboard.js", "pages-content/civic/dashboard.css", "bin/wayfinder.ts"]) {
+        for (const relative of ["pages-content/civic/dashboard.js", "pages-content/civic/guestbook.js", "pages-content/civic/dashboard.css", "bin/wayfinder.ts"]) {
           await mkdir(dirname(join(root, relative)), { recursive: true });
           await copyFile(join(ROOT, relative), join(root, relative));
         }

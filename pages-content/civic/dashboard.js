@@ -1,3 +1,4 @@
+import { initGuestbook } from "./guestbook.js";
 import { rankWayfinderPaths } from "../../bin/wayfinder.ts";
 
 const API = "/api/civic";
@@ -293,6 +294,7 @@ async function loadMeasured(doc, fetchImpl) {
 export function initCivic(doc, client = new CivicClient()) {
   let service = null, restoreKnown = false, allowCreate = false, accountBusy = false;
   const page = doc.body.dataset.page, $ = (id) => doc.getElementById(id), mountedMessages = new Set(), messageViews = new WeakMap();
+  const guestbook = page === "meet" ? initGuestbook(doc, client, messageViews) : null;
   const deletedMessages = new Set(), deletedAuthors = new Set();
   const serviceTarget = $("civic-service-status"), accountStatus = $("civic-account-status"), participantForm = $("civic-participant-form"), membershipForm = $("civic-citizenship-form");
   let messageCursor = null, messageKind = "", messageLoading = false, citizenCursor = null, citizenQuery = "", citizenLoading = false;
@@ -340,7 +342,7 @@ export function initCivic(doc, client = new CivicClient()) {
     } catch (error) {
       if (error.status === 401) {
         client.me = null; restoreKnown = true; allowCreate = !afterWrite;
-        setResult(accountStatus, afterWrite ? "寫入已獲成功回應，但 browser 未能保留控制 cookie。唔會自動重建；請檢查 secure cookie 設定並手動恢復。" : "這個 browser 未有可用控制權（401）。服務狀態另列；舊身份唔會憑同名復原。", afterWrite);
+        setResult(accountStatus, afterWrite ? "寫入已獲成功回應，但 browser 未能保留控制 cookie。唔會自動重建；請檢查 secure cookie 設定並手動恢復。" : "可以安靜閱讀，亦可以用化名參與。舊身份唔會憑同名復原。", afterWrite);
         showMe();
       } else { restoreKnown = false; setResult(accountStatus, `個人狀態未能確認；唔會開新 participant。\n${errorText(error)}`, true); }
       return false;
@@ -383,7 +385,7 @@ export function initCivic(doc, client = new CivicClient()) {
     event.preventDefault(); if (!allowCreate || !service?.writable) return;
     writeForm(participantForm, () => { const values = formValues(participantForm); return client.createParticipant(values.display_name, values.acknowledge_control); }, async () => {
       allowCreate = false; setResult(participantForm.querySelector(".form-result"), "Participant 已建立。入籍或發言仍然由你另行選擇。");
-      await restore({ afterWrite: true });
+      if (await restore({ afterWrite: true })) guestbook?.resume();
     });
   });
   trackDraft(membershipForm); trackDraft($("civic-message-form"));
@@ -504,6 +506,11 @@ export function initCivic(doc, client = new CivicClient()) {
       if (message.deleted) { editForm?.remove(); editForm = null; if (replyForm) replyForm.querySelector("fieldset").dataset.deletedParent = "true"; }
       header.append(element(doc, "strong", message.deleted ? "已移除內容" : message.author_name || "名稱未提供"));
       if (!message.deleted) header.append(element(doc, "span", shortId(message.author_id)));
+      if (!reply && !compact) {
+        const link = element(doc, "a", "對話連結 ↗");
+        link.href = "/meet/#civic-thread-" + encodeURIComponent(message.id);
+        header.append(link);
+      }
       header.append(element(doc, "span", ({ introduction: "INTRO / 自介", offer: "OFFER / 提供", seek: "SEEK / 尋找" })[message.kind] || "MESSAGE", "message-kind"));
       header.append(element(doc, "time", stamp(message.created_at)));
       body.textContent = message.deleted ? "這段正文已清除。結構只為保留別人的回覆。" : message.body;
@@ -535,6 +542,10 @@ export function initCivic(doc, client = new CivicClient()) {
         if (loading) return; loading = true; more.disabled = true; load.disabled = true;
         try {
           const result = validPage(await client.messages({ parentId: initial.id, cursor: reset ? null : cursor }));
+          if (reset) {
+            view.message.reply_count = result.next_cursor ? undefined : result.items.length;
+            load.textContent = "讀取 / 刷新回覆（" + result.items.length + (result.next_cursor ? "+" : "") + "）";
+          }
           const retained = renderMessages(replyList, result.items, reset, { reply: true }); cursor = result.next_cursor; more.hidden = !cursor;
           setResult(replyStatus, `${replyList.children.length ? "已讀取回覆" : "目前未有公開回覆"} · ${stamp(result.as_of)}${retained ? " · 本頁以外的草稿對話仍保留。" : ""}`); controls();
         } catch (error) { setResult(replyStatus, `回覆未能讀取；已知內容保持。\n${errorText(error)}`, true); }
@@ -542,9 +553,9 @@ export function initCivic(doc, client = new CivicClient()) {
       }
       const load = button(doc, `讀取 / 刷新回覆（${initial.reply_count ?? "未知"}）`, () => loadReplies(true)); actions.append(load);
       const respond = button(doc, "寫一層回覆", () => {
-        if (!client.me) { setResult(status, "請先到「先留個名字」明確建立 participant，或恢復這個 browser 的控制權。唔需要入籍。", true); $("civic-restore")?.focus(); return; }
         if (view.message.deleted) { setResult(status, "已刪除的主帖唔接受新回覆。", true); return; }
-        if (!replyForm) { replyForm = makeInlineForm(view.message, false, (saved) => { upsertMessage(replyList, saved, { reply: true }); controls(); }); replies.append(replyForm); }
+        if (!client.me) { setResult(status, "先留個名字就可以接話，唔需要入籍。"); guestbook?.prepare(respond); return; }
+        if (!replyForm) { replyForm = makeInlineForm(view.message, false, (saved) => { upsertMessage(replyList, saved, { reply: true }); view.message.reply_count = undefined; load.textContent = "讀取 / 刷新回覆"; controls(); }); replies.append(replyForm); }
         replyForm.hidden = false; controls(); replyForm.querySelector("textarea").focus();
       }); actions.append(respond);
       replies.append(replyStatus, replyList, more); article.append(replies);
@@ -553,13 +564,15 @@ export function initCivic(doc, client = new CivicClient()) {
   }
   async function loadMessages(reset = false) {
     const list = $("civic-messages"), status = $("civic-messages-status"); if (!list || messageLoading) return;
+    guestbook?.reading();
     messageLoading = true; const more = $("civic-more-messages"), refresh = $("civic-refresh-messages"), kindSelect = $("civic-message-kind"); more.disabled = true; refresh.disabled = true; kindSelect.disabled = true;
     const requestedKind = reset ? kindSelect.value : messageKind;
     try {
       const result = validPage(await client.messages({ kind: requestedKind, cursor: reset ? null : messageCursor }));
-      const retained = renderMessages(list, result.items, reset); messageCursor = result.next_cursor; messageKind = requestedKind; more.hidden = !messageCursor;
+      const retained = renderMessages(list, result.items, reset);
+      guestbook?.read(true); messageCursor = result.next_cursor; messageKind = requestedKind; more.hidden = !messageCursor;
       setResult(status, `${list.children.length ? "依時間讀取，唔排名" : "廣場目前未有公開主帖。你可以係第一個發言的人，但唔需要。"} · as-of ${stamp(result.as_of)}${retained ? " · 篩選 / 本頁以外的草稿對話仍保留。" : ""}`); controls();
-    } catch (error) { kindSelect.value = messageKind; setResult(status, `未能讀取留言，唔代表廣場冇人。已讀內容保持。\n${errorText(error)}`, true); }
+    } catch (error) { guestbook?.read(false); kindSelect.value = messageKind; setResult(status, `未能讀取留言，唔代表廣場冇人。已讀內容保持。\n${errorText(error)}`, true); }
     finally { messageLoading = false; more.disabled = false; refresh.disabled = false; kindSelect.disabled = false; }
   }
   $("civic-refresh-messages")?.addEventListener("click", () => loadMessages(true));
