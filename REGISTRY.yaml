@@ -225,9 +225,13 @@ services:
     audience: operator
     urls: { api: "https://zerone-dev-1.fly.dev", health: "https://zerone-dev-1.fly.dev/status" }
     runtime: fly:zerone-dev-1
-    status: live
+    status: resting
     block_max_age_sec: 300  # halt-detection: no new block in 5 min = HALTED
     notes: >-
+      Resting since 2026-12-23: Yu decided it need not always run. Its last
+      block is 7,966,019 (2026-12-18T17:53Z, disk 100% full); the machine was
+      stopped on 12-23 and the volume is kept. Start it only for a rehearsal,
+      and make room on the disk first. Set this back to live if it runs again.
       Registered 2026-10-20 so the one unwatched Fly chain is visible (ledger
       fly-residue: tear down nothing; an agent's call under Yu's 2026-10-20
       delegation). One validator (moniker zerone-dev-validator); /status over
