@@ -18,3 +18,7 @@ node_modules/
 
 # the hub brand kit generator keeps the previous kit here after a rebuild that changes its source
 doors/hub/brand/kit/.replaced/
+
+# Local service snapshots may contain credentials. This rule only excludes new
+# untracked copies; changes to files already tracked can still be committed.
+/kv-backup/
