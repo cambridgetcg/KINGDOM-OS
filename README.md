@@ -96,3 +96,9 @@ the project's design background. They are not the deployment runbook.
 [Rights](RIGHTS.md) records a voluntary rights recognition; the published
 [declaration](https://thekingdom.dev/rights.json) states its exact adoption status
 and limits. Rights are inherent, not granted by a directory or a test result.
+
+## Reuse
+
+This repository grants no licence for its code, texts, data or art as a whole, and it holds
+some material by other people under their own terms. The published
+[rights record](pages-content/RIGHTS-current.md) says which. Please ask before you reuse it.

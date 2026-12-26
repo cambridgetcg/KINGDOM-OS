@@ -15,9 +15,9 @@ import {
 
 const SUBJECT = new URL("../bin/chain-backup-remote.ts", import.meta.url).pathname;
 const FALLBACK = new URL("../bin/chain-backup-to-tigris.sh", import.meta.url).pathname;
-// The streamed set before mainnet joined (2026-11-11). Tests of the staged capture run mainnet
-// through it, so the staged path, mainnet's one-line rollback, stays covered.
-const STAGED_MAINNET: readonly Chain[] = ["zerone-testnet-1"];
+// A streamed set without mainnet. Tests of the staged capture run mainnet through it,
+// so the staged path, mainnet's one-line rollback, stays covered.
+const STAGED_MAINNET: readonly Chain[] = [];
 const PRIVATE = "PRIVATE_SUBPROCESS_SENTINEL";
 const URL_SENTINEL = `https://storage.invalid/fixture?signature=${PRIVATE}`;
 const record = (tar: number | "NA" = 0, upload: number | "NA" = 0, http: number | "NA" = upload === "NA" ? "NA" : 200) =>
@@ -63,10 +63,12 @@ async function runMain(effects: Effects, args: string[] = ["zerone-1"], streamCh
 
 describe("strict online capture contract", () => {
   test("arguments are exact and validated before the effect factory", async () => {
-    expect(parseArgs([])).toEqual(["zerone-testnet-1", "zerone-1"]);
+    expect(parseArgs([])).toEqual(["zerone-1"]);
     expect(parseArgs(["zerone-1"])).toEqual(["zerone-1"]);
+    // zerone-testnet-1 was retired on 2026-12-09: a usage error, not a capture.
+    expect(parseArgs(["zerone-testnet-1"])).toBeNull();
     let calls = 0;
-    for (const args of [["unknown"], ["--help"], ["zerone-1", "extra"], [PRIVATE], [""]]) {
+    for (const args of [["unknown"], ["--help"], ["zerone-1", "extra"], ["zerone-testnet-1"], [PRIVATE], [""]]) {
       const logs: string[] = [];
       expect(await main(args, async () => { calls++; throw new Error(PRIVATE); }, (s) => logs.push(s))).toBe(2);
       expect(logs.join("\n")).not.toContain(PRIVATE);
@@ -140,7 +142,7 @@ describe("strict online capture contract", () => {
     }
     const logs: string[] = [];
     expect(await main([], fail, (s) => logs.push(s), undefined, STAGED_MAINNET)).toBe(1);
-    expect(logs).toHaveLength(2);
+    expect(logs).toHaveLength(1);
     expect(logs.join("\n")).not.toContain(PRIVATE);
     expect(JSON.parse(logs[0]).upload_status).toBe("NOT_ATTEMPTED");
   });
@@ -173,11 +175,11 @@ describe("strict online capture contract", () => {
     expect(outcomes[0]).toMatchObject({ upload_exit: null, upload_http: null, upload_status: "NOT_ATTEMPTED" });
   });
 
-  test("one failed chain does not skip the other or return healthy", async () => {
-    const { effects } = fakeEffects({ remote: async (chain) => ({ code: 0, stdout: chain === "zerone-1" ? record() : record(2, "NA") }) });
+  test("the default run is mainnet alone, and a failed capture never returns healthy", async () => {
+    const { effects } = fakeEffects({ remote: async () => ({ code: 0, stdout: record(2, "NA") }) });
     const result = await runMain(effects, []);
     expect(result.code).toBe(1);
-    expect(result.outcomes.map((o) => o.capture_status)).toEqual(["FAILED", "RAW_UNVERIFIED"]);
+    expect(result.outcomes.map((o) => [o.chain, o.capture_status])).toEqual([["zerone-1", "FAILED"]]);
     expect((await runMain(fakeEffects().effects, [])).code).toBe(3);
   });
 
@@ -419,13 +421,15 @@ await import(${JSON.stringify(SUBJECT)});
   });
 
   test("production adapter wiring runs only mocked credentials, subprocesses and S3", () => {
-    // Testnet streams (multipart through the fake fetch); mainnet keeps the staged presign.
-    const cases = [
-      { mode: "present", code: 3, kills: 0, stats: 2, s3ops: ["create", "list", "complete"] },
+    // Mainnet streams by default (multipart through the fake fetch); staged, its rollback, uses the single presign.
+    const cases: Array<{ mode: string; streams?: readonly Chain[]; code: number; kills: number; stats: number; s3ops: string[] }> = [
+      { mode: "present", code: 3, kills: 0, stats: 1, s3ops: ["create", "list", "complete"] },
+      { mode: "present", streams: STAGED_MAINNET, code: 3, kills: 0, stats: 1, s3ops: [] },
       { mode: "credentials-fail", code: 1, kills: 0, stats: 0, s3ops: [] },
       { mode: "credentials-oversize", code: 1, kills: 1, stats: 0, s3ops: [] },
-      { mode: "remote-oversize", code: 1, kills: 2, stats: 0, s3ops: ["create"] },
-      { mode: "ssh-fail", code: 1, kills: 0, stats: 2, s3ops: ["create", "list", "complete"] },
+      { mode: "remote-oversize", code: 1, kills: 1, stats: 0, s3ops: ["create"] },
+      { mode: "remote-oversize", streams: STAGED_MAINNET, code: 1, kills: 1, stats: 0, s3ops: [] },
+      { mode: "ssh-fail", code: 1, kills: 0, stats: 1, s3ops: ["create", "list", "complete"] },
     ];
     for (const c of cases) {
       const f = shellFixture();
@@ -462,7 +466,7 @@ Object.defineProperty(Bun, "S3Client", { value: class {
 ${FAKE_MULTIPART_FETCH}
 const { main } = await import(${JSON.stringify(SUBJECT)});
 const logs: string[] = [];
-const code = await main([], undefined, (line: string) => logs.push(line), undefined, ["zerone-testnet-1"]);
+const code = await main([], undefined, (line: string) => logs.push(line), undefined, ${c.streams ? JSON.stringify(c.streams) : "undefined"});
 console.log(JSON.stringify({ code, logs, kills, stats, keys, presigns, s3ops }));
 `);
         const result = spawnSync(process.execPath, [harness], { cwd: f.base, env: f.env, encoding: "utf8", timeout: 10000 });
@@ -471,23 +475,23 @@ console.log(JSON.stringify({ code, logs, kills, stats, keys, presigns, s3ops }))
         expect(result.stdout).not.toContain(PRIVATE);
         const summary = JSON.parse(result.stdout);
         expect(summary).toMatchObject({ code: c.code, kills: c.kills, stats: c.stats, s3ops: c.s3ops });
-        expect(summary.logs).toHaveLength(2);
+        expect(summary.logs).toHaveLength(1);
         expect(new Set(summary.keys).size).toBe(summary.keys.length);
         // Signed before the remote tar: it must outlive a throttled multi-hour capture.
         expect(summary.presigns).toEqual(summary.keys.map(() => ({ method: "PUT", expiresIn: 43200 })));
-        // Only the staged chain (mainnet) uses Bun's single-object presign now.
+        // Only the staged capture uses Bun's single-object presign now.
         expect(summary.keys.every((key: string) => key.startsWith("chain/zerone-1/"))).toBe(true);
         if (c.mode === "present") {
-          expect(summary.presigns).toHaveLength(1);
-          expect(summary.logs.map((line: string) => JSON.parse(line).capture_mode)).toEqual(["STREAMED_MULTIPART", "STAGED"]);
-          expect(summary.logs.map((line: string) => JSON.parse(line).multipart_status)).toEqual(["COMPLETED", "NOT_STARTED"]);
+          expect(summary.presigns).toHaveLength(c.streams ? 1 : 0);
+          expect(summary.logs.map((line: string) => JSON.parse(line).capture_mode)).toEqual([c.streams ? "STAGED" : "STREAMED_MULTIPART"]);
+          expect(summary.logs.map((line: string) => JSON.parse(line).multipart_status)).toEqual([c.streams ? "NOT_STARTED" : "COMPLETED"]);
         }
         expect(f.calls()).toEqual([]);
         expect(readdirSync(join(f.base, "tmp"))).toEqual([]);
         // One transcript per SSH session, named like its object; never a credential.
         const runs = join(f.base, "home", ".kingdom", "logs", "chain-backup-runs");
         const transcripts = existsSync(runs) ? readdirSync(runs).sort() : [];
-        expect(transcripts.map((name) => name.replace(/-data-.*$/, ""))).toEqual(c.mode.startsWith("credentials") ? [] : ["zerone-1", "zerone-testnet-1"]);
+        expect(transcripts.map((name) => name.replace(/-data-.*$/, ""))).toEqual(c.mode.startsWith("credentials") ? [] : ["zerone-1"]);
         for (const name of transcripts) expect(readFileSync(join(runs, name), "utf8")).not.toContain(PRIVATE);
       } finally { f.close(); }
     }
@@ -611,7 +615,7 @@ console.log(JSON.stringify({ code, logs, kills, stats, keys, presigns, s3ops }))
     const f = shellFixture();
     try {
       for (const [args, env] of [
-        [[PRIVATE], {}], [[], { CHAIN: PRIVATE }], [[], { DATA_DIR: "relative" }],
+        [[PRIVATE], {}], [[], { CHAIN: PRIVATE }], [[], { CHAIN: "zerone-testnet-1" }], [[], { DATA_DIR: "relative" }],
         ...["/", "//", "///", "////"].map(DATA_DIR => [[], { DATA_DIR }]),
         [[], { BUCKET: PRIVATE }], [[], { AWS_ENDPOINT_URL_S3: "http://bad.invalid" }],
       ] as Array<[string[], Record<string, string>]>) {
@@ -640,34 +644,40 @@ const skipRecord = (free: number | "NA", need: number) => `CHAIN_BACKUP_V2 skip=
 const GIB = 1024 ** 3;
 
 describe("rollout contract: testnet first, then mainnet", () => {
-  test("both chains are in the rollout; the 2026-10-19 capture stays pinned for any chain outside it", () => {
+  test("every chain is in the rollout; the 2026-10-19 capture stays pinned for any chain outside it", () => {
     // Mainnet joined after testnet's clean night of 2026-10-21 (key_files EXCLUDED, marker written).
-    expect(ROLLOUT_CHAINS).toEqual(["zerone-testnet-1", "zerone-1"]);
+    // Testnet left with its retirement on 2026-12-09, from all three lists at once.
+    expect(ROLLOUT_CHAINS).toEqual(["zerone-1"]);
     expect([...ROLLOUT_CHAINS].sort()).toEqual([...parseArgs([])!].sort());
+    // A chain the runner accepts but the rollout lacks would archive the validator key files.
+    for (const chain of parseArgs([])!) {
+      for (const streams of [STREAM_CHAINS, STAGED_MAINNET]) expect(emptyOutcome(chain, streams).key_files).toBe("EXCLUDED");
+    }
     // sha256 of the 8079e93 (#105) builder's output for URL_SENTINEL.
     const pinned = "1bf1b28d0e2300e27511c1d5bd3e5d87ebed6512e41656782cdbf1a11d23be39";
     expect(createHash("sha256").update(buildRemoteCommand(URL_SENTINEL)).digest("hex")).toBe(pinned);
     expect(buildRemoteCommand(URL_SENTINEL, { excludeKeys: false, needKib: null })).toBe(buildRemoteCommand(URL_SENTINEL));
   });
 
-  test("each chain is asked for a key-free capture: testnet streamed, mainnet staged against its own landed marker", async () => {
-    const commands = new Map<string, string>();
-    // The 2026-10-21 landed sizes: testnet 6642907918 bytes, mainnet 6902331974 bytes.
-    const landed: Record<string, number> = { "zerone-testnet-1": 6642907918, "zerone-1": 6902331974 };
+  test("mainnet is asked for a key-free capture: streamed by default, staged against its own landed marker", async () => {
+    const commands: string[] = [];
+    // Mainnet's 2026-10-21 landed size: 6902331974 bytes.
+    const landed = 6902331974;
     const { effects } = fakeEffects({
-      lastLandedBytes: async (chain) => landed[chain],
-      remote: async (chain, command) => { commands.set(chain, command); return { code: 0, stdout: answer(command) }; },
+      lastLandedBytes: async () => landed,
+      remote: async (_chain, command) => { commands.push(command); return { code: 0, stdout: answer(command) }; },
     });
-    const { code, outcomes } = await runMain(effects, []);
-    expect(code).toBe(3);
-    expect([needKib(landed["zerone-testnet-1"]), needKib(landed["zerone-1"])]).toEqual([7535791, 7789135]);
-    // Testnet's streamed bound is one part plus the margin, whatever its marker says.
+    const streamed = await runMain(effects, [], STREAM_CHAINS);
+    const staged = await runMain(effects, [], STAGED_MAINNET);
+    expect([streamed.code, staged.code]).toEqual([3, 3]);
+    expect(needKib(landed)).toBe(7789135);
+    // The streamed bound is one part plus the margin, whatever the marker says.
     const parts = Array.from({ length: MAX_PARTS }, (_, i) => `${URL_SENTINEL}&uploadId=${UPLOAD_ID}&partNumber=${i + 1}`);
-    expect(commands.get("zerone-testnet-1")).toBe(buildStreamedRemoteCommand(parts, { excludeKeys: true, needKib: streamNeedKib() }));
-    expect(commands.get("zerone-1")).toBe(buildRemoteCommand(URL_SENTINEL, { excludeKeys: true, needKib: needKib(landed["zerone-1"]) }));
-    expect(commands.get("zerone-1")).not.toBe(buildRemoteCommand(URL_SENTINEL));
-    expect(outcomes.map((o) => [o.chain, o.key_files, o.disk_need_kib, o.capture_mode])).toEqual([
-      ["zerone-testnet-1", "EXCLUDED", 1310720, "STREAMED_MULTIPART"], ["zerone-1", "EXCLUDED", 7789135, "STAGED"],
+    expect(commands[0]).toBe(buildStreamedRemoteCommand(parts, { excludeKeys: true, needKib: streamNeedKib() }));
+    expect(commands[1]).toBe(buildRemoteCommand(URL_SENTINEL, { excludeKeys: true, needKib: needKib(landed) }));
+    expect(commands[1]).not.toBe(buildRemoteCommand(URL_SENTINEL));
+    expect([...streamed.outcomes, ...staged.outcomes].map((o) => [o.chain, o.key_files, o.disk_need_kib, o.capture_mode])).toEqual([
+      ["zerone-1", "EXCLUDED", 1310720, "STREAMED_MULTIPART"], ["zerone-1", "EXCLUDED", 7789135, "STAGED"],
     ]);
   });
 
@@ -681,8 +691,8 @@ describe("rollout contract: testnet first, then mainnet", () => {
       const { outcomes, logs } = await runMain(fakeEffects({ lastLandedBytes: last }).effects, ["zerone-1"]);
       expect(outcomes[0].disk_need_kib).toBe(need);
       expect(logs.join("\n")).not.toContain(PRIVATE);
-      // The streamed chain never reads its marker for the bound.
-      const streamed = await runMain(fakeEffects({ lastLandedBytes: last }).effects, ["zerone-testnet-1"]);
+      // The streamed capture never reads its marker for the bound.
+      const streamed = await runMain(fakeEffects({ lastLandedBytes: last }).effects, ["zerone-1"], STREAM_CHAINS);
       expect(streamed.outcomes[0].disk_need_kib).toBe(streamNeedKib());
     }
     expect(() => buildRemoteCommand(URL_SENTINEL, { excludeKeys: true, needKib: 0 })).toThrow();
@@ -699,22 +709,22 @@ describe("rollout contract: testnet first, then mainnet", () => {
       expect(parseRemoteResult(bad)).toBeNull();
     }
     // A skip whose bound differs from the one this chain asked for is not believed.
-    for (const [chain, stdout] of [["zerone-1", skipRecord(500, 2097152)], ["zerone-testnet-1", skipRecord(500, 2097152)]] as const) {
-      const { effects, calls } = fakeEffects({ remote: async () => ({ code: 0, stdout }) });
-      const { code, outcomes } = await runMain(effects, [chain]);
+    for (const streams of [STAGED_MAINNET, STREAM_CHAINS]) {
+      const { effects, calls } = fakeEffects({ remote: async () => ({ code: 0, stdout: skipRecord(500, 2097152) }) });
+      const { code, outcomes } = await runMain(effects, ["zerone-1"], streams);
       expect(code).toBe(1);
       expect(outcomes[0]).toMatchObject({ error: "PROTOCOL_FAILED", landed_marker: "NOT_WRITTEN" });
       expect(calls.filter((c) => c === "stat" || c.startsWith("mark:"))).toEqual([]);
     }
   });
 
-  test("a low-disk skip is red, uploads nothing and writes no marker, on either chain", async () => {
-    for (const [chain, need] of [["zerone-testnet-1", streamNeedKib()], ["zerone-1", 1048576]] as const) {
+  test("a low-disk skip is red, uploads nothing and writes no marker, streamed or staged", async () => {
+    for (const [streams, need] of [[STREAM_CHAINS, streamNeedKib()], [STAGED_MAINNET, 1048576]] as const) {
       const { effects, calls } = fakeEffects({ remote: async () => ({ code: 0, stdout: skipRecord(700000, need) }) });
-      const { code, outcomes } = await runMain(effects, [chain]);
+      const { code, outcomes } = await runMain(effects, ["zerone-1"], streams);
       expect(code).toBe(1);
       expect(outcomes[0]).toMatchObject({
-        chain, capture_status: "SKIPPED", tar_exit: null, upload_status: "NOT_ATTEMPTED", object_status: "NOT_ATTEMPTED",
+        chain: "zerone-1", capture_status: "SKIPPED", tar_exit: null, upload_status: "NOT_ATTEMPTED", object_status: "NOT_ATTEMPTED",
         key_files: "EXCLUDED", disk_free_kib: 700000, disk_need_kib: need, landed_marker: "NOT_WRITTEN", error: "SKIPPED_LOW_DISK",
       });
       expect(calls.filter((c) => c === "stat" || c === "list-parts" || c.startsWith("complete") || c.startsWith("mark:"))).toEqual([]);
@@ -731,14 +741,16 @@ describe("rollout contract: testnet first, then mainnet", () => {
   });
 
   test("the landed marker is written only after a clean landing, with the object's size", async () => {
-    // The streamed chain's record counts the same 4096 bytes its one part holds.
+    // The streamed capture's record counts the same 4096 bytes its one part holds.
     const landed = fakeEffects({
       stat: async () => ({ size: 4096 }),
       remote: async (_chain, command) => ({ code: 0, stdout: command.includes("CHAIN_BACKUP_V3") ? streamRecord(1, 1, 0, 200, 4096) : record() }),
     });
     landed.effects.multipart.listParts = async () => onePart(4096);
-    expect((await runMain(landed.effects, [])).outcomes.map((o) => o.landed_marker)).toEqual(["WRITTEN", "WRITTEN"]);
-    expect(landed.calls.filter((c) => c.startsWith("mark:"))).toEqual(["mark:zerone-testnet-1:4096:EXCLUDED", "mark:zerone-1:4096:EXCLUDED"]);
+    for (const streams of [STREAM_CHAINS, STAGED_MAINNET]) {
+      expect((await runMain(landed.effects, [], streams)).outcomes.map((o) => o.landed_marker)).toEqual(["WRITTEN"]);
+    }
+    expect(landed.calls.filter((c) => c.startsWith("mark:"))).toEqual(["mark:zerone-1:4096:EXCLUDED", "mark:zerone-1:4096:EXCLUDED"]);
     for (const [tar, upload, ssh, size] of [[2, "NA", 0, 64], [1, 22, 0, 64], [0, 0, 0, 0], [0, 0, 255, 64]] as const) {
       const { effects, calls } = fakeEffects({ remote: async () => ({ code: ssh, stdout: record(tar, upload) }), stat: async () => ({ size }) });
       const { outcomes } = await runMain(effects);
@@ -826,19 +838,24 @@ Bun.spawn = (args: string[]) => {
   const text = credential ? "fixture-credential" : command.includes("CHAIN_BACKUP_V3") ? ${JSON.stringify(streamRecord(1))} : ${JSON.stringify(record(1))};
   return { stdout: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(text)); c.close(); } }), exited: Promise.resolve(0), kill() {} };
 };
+let size = 0;
 Object.defineProperty(Bun, "S3Client", { value: class {
   presign() { return ${JSON.stringify(URL_SENTINEL)}; }
-  async stat(key: string) { return { size: key.startsWith("chain/zerone-1/") ? ${5 * GIB} : 64 }; }
+  async stat() { return { size }; }
 } });
 ${FAKE_MULTIPART_FETCH}
-const { main, buildRemoteCommand, streamNeedKib } = await import(${JSON.stringify(SUBJECT)});
+const { main, buildRemoteCommand, streamNeedKib, STREAM_CHAINS } = await import(${JSON.stringify(SUBJECT)});
 const codes: number[] = [];
-// Mainnet's first bound is the margin alone: testnet's marker never sizes it.
-for (const chain of ["zerone-testnet-1", "zerone-testnet-1", "zerone-1", "zerone-1"]) codes.push(await main([chain], undefined, () => {}, undefined, ["zerone-testnet-1"]));
+// Staged twice: the first bound is the margin alone, the second the first run's 5 GiB
+// marker plus the margin. Then streamed twice: the fake lists one 64-byte part, the object's size.
+for (const [streams, bytes] of [[[], ${5 * GIB}], [[], ${5 * GIB}], [STREAM_CHAINS, 64], [STREAM_CHAINS, 64]] as const) {
+  size = bytes;
+  codes.push(await main(["zerone-1"], undefined, () => {}, undefined, streams));
+}
 const bound = (need: number) => '"$free" ' + need + '; exit 0; fi';
 console.log(JSON.stringify({ codes, s3ops,
-  streamed: commands.slice(0, 2).map((c) => c.includes("CHAIN_BACKUP_V3") && c.includes(bound(streamNeedKib()))),
-  staged: commands.slice(2), expected: [
+  streamed: commands.slice(2).map((c) => c.includes("CHAIN_BACKUP_V3") && c.includes(bound(streamNeedKib()))),
+  staged: commands.slice(0, 2), expected: [
     buildRemoteCommand(${JSON.stringify(URL_SENTINEL)}, { excludeKeys: true, needKib: 1048576 }),
     buildRemoteCommand(${JSON.stringify(URL_SENTINEL)}, { excludeKeys: true, needKib: 6 * 1048576 }),
 ] }));
@@ -848,16 +865,14 @@ console.log(JSON.stringify({ codes, s3ops,
       const summary = JSON.parse(result.stdout);
       expect(summary.codes).toEqual([3, 3, 3, 3]);
       expect(summary.s3ops).toEqual(["create", "list", "complete", "create", "list", "complete"]);
-      // Testnet's streamed bound stays one part plus the margin after its marker exists.
-      expect(summary.streamed).toEqual([true, true]);
       expect(summary.staged).toEqual(summary.expected);
+      // The streamed bound stays one part plus the margin, though a 5 GiB marker exists.
+      expect(summary.streamed).toEqual([true, true]);
       const dir = join(f.base, "home", ".kingdom", "state", "chain-backup");
-      expect(readdirSync(dir).sort()).toEqual(["zerone-1.landed", "zerone-testnet-1.landed"]);
-      for (const [chain, bytes] of [["zerone-testnet-1", 64], ["zerone-1", 5 * GIB]] as const) {
-        expect(JSON.parse(readFileSync(join(dir, `${chain}.landed`), "utf8"))).toMatchObject({
-          protocol: "kingdom.chain-backup.landed/1", chain, bytes, capture_status: "RAW_UNVERIFIED", key_files: "EXCLUDED",
-        });
-      }
+      expect(readdirSync(dir).sort()).toEqual(["zerone-1.landed"]);
+      expect(JSON.parse(readFileSync(join(dir, "zerone-1.landed"), "utf8"))).toMatchObject({
+        protocol: "kingdom.chain-backup.landed/1", chain: "zerone-1", bytes: 64, capture_status: "RAW_UNVERIFIED", key_files: "EXCLUDED",
+      });
     } finally { f.close(); }
   }, 15000);
 });
@@ -871,8 +886,8 @@ const fullParts = (count: number, last: number): UploadedPart[] =>
   Array.from({ length: count }, (_, i) => ({ partNumber: i + 1, etag: `"e${i + 1}"`, size: i === count - 1 ? last : PART_BYTES }));
 
 describe("streamed multipart capture: testnet rehearsed, mainnet joined 2026-11-11", () => {
-  test("both rollout chains stream; the staged builder, mainnet's rollback, is byte-identical to the installed runner (524a73c5)", () => {
-    expect(STREAM_CHAINS).toEqual(["zerone-testnet-1", "zerone-1"]);
+  test("every rollout chain streams; the staged builder, mainnet's rollback, is byte-identical to the installed runner (524a73c5)", () => {
+    expect(STREAM_CHAINS).toEqual(["zerone-1"]);
     expect([PART_BYTES, MAX_PARTS, STREAM_NEED]).toEqual([256 * 1024 ** 2, 64, 1310720]);
     // sha256 of 524a73c5's builder output for mainnet's 2026-10-28 bound and for the margin alone.
     const pins: Array<[number, string]> = [
@@ -884,44 +899,25 @@ describe("streamed multipart capture: testnet rehearsed, mainnet joined 2026-11-
     }
   });
 
-  test("a whole stream is created, listed, completed, sized and marked", async () => {
+  test("by default mainnet streams: a whole stream is created, listed, completed, sized and marked under its own key", async () => {
     const commands: string[] = [];
     const { effects, calls } = fakeEffects({
       remote: async (_chain, command) => { calls.push("remote"); commands.push(command); return { code: 0, stdout: streamRecord(1, 27, 0, 200, 26 * PART_BYTES + 5) }; },
       stat: async () => { calls.push("stat"); return { size: 26 * PART_BYTES + 5 }; },
     });
     effects.multipart.listParts = async () => { calls.push("list-parts"); return fullParts(27, 5); };
-    const { code, outcomes } = await runMain(effects, ["zerone-testnet-1"]);
+    const { code, outcomes } = await runMain(effects, [], STREAM_CHAINS);
     expect(code).toBe(3);
     expect(outcomes[0]).toMatchObject({
-      chain: "zerone-testnet-1", capture_mode: "STREAMED_MULTIPART", capture_status: "RAW_UNVERIFIED", tar_exit: 1,
+      chain: "zerone-1", capture_mode: "STREAMED_MULTIPART", capture_status: "RAW_UNVERIFIED", tar_exit: 1,
       parts: 27, stream_bytes: 26 * PART_BYTES + 5, upload_status: "PRESENT", upload_exit: 0, upload_http: 200, object_status: "PRESENT",
       multipart_status: "COMPLETED", key_files: "EXCLUDED", disk_need_kib: STREAM_NEED, landed_marker: "WRITTEN", error: null,
-    });
-    const key = "chain/zerone-testnet-1/zerone-testnet-1-data-fixture-0.tar.gz";
-    expect(calls).toEqual([`create:${key}`, "remote", "list-parts", "complete:27", "stat", `mark:zerone-testnet-1:${26 * PART_BYTES + 5}:EXCLUDED`]);
-    expect(commands).toEqual([buildStreamedRemoteCommand(partUrls(), { excludeKeys: true, needKib: STREAM_NEED })]);
-    // The single-object presign is never used for the streamed chain.
-    expect(calls.some((c) => c.startsWith("presign:"))).toBe(false);
-  });
-
-  test("by default mainnet streams too: its own key, the streamed command and bound, a marker", async () => {
-    const commands: string[] = [];
-    const { effects, calls } = fakeEffects({
-      remote: async (_chain, command) => { calls.push("remote"); commands.push(command); return { code: 0, stdout: streamRecord(1, 27, 0, 200, 26 * PART_BYTES + 5) }; },
-      stat: async () => { calls.push("stat"); return { size: 26 * PART_BYTES + 5 }; },
-    });
-    effects.multipart.listParts = async () => { calls.push("list-parts"); return fullParts(27, 5); };
-    const { code, outcomes } = await runMain(effects, ["zerone-1"], STREAM_CHAINS);
-    expect(code).toBe(3);
-    expect(outcomes[0]).toMatchObject({
-      chain: "zerone-1", capture_mode: "STREAMED_MULTIPART", capture_status: "RAW_UNVERIFIED", key_files: "EXCLUDED",
-      disk_need_kib: STREAM_NEED, multipart_status: "COMPLETED", landed_marker: "WRITTEN", error: null,
     });
     const key = "chain/zerone-1/zerone-1-data-fixture-0.tar.gz";
     expect(calls).toEqual([`create:${key}`, "remote", "list-parts", "complete:27", "stat", `mark:zerone-1:${26 * PART_BYTES + 5}:EXCLUDED`]);
     expect(commands).toEqual([buildStreamedRemoteCommand(partUrls(), { excludeKeys: true, needKib: STREAM_NEED })]);
     expect(commands[0]).toContain("--hard-dereference");
+    // The single-object presign is never used for the streamed capture.
     expect(calls.some((c) => c.startsWith("presign:"))).toBe(false);
   });
 
@@ -936,14 +932,14 @@ describe("streamed multipart capture: testnet rehearsed, mainnet joined 2026-11-
     ];
     for (const c of cases) {
       const { effects, calls } = fakeEffects({ remote: async () => ({ code: 0, stdout: c.stdout }) });
-      const { code, outcomes } = await runMain(effects, ["zerone-testnet-1"]);
+      const { code, outcomes } = await runMain(effects, ["zerone-1"], STREAM_CHAINS);
       expect(code).toBe(1);
       expect(outcomes[0]).toMatchObject({ capture_status: c.capture, upload_status: "FAILED", object_status: "NOT_ATTEMPTED", multipart_status: "OPEN", landed_marker: "NOT_WRITTEN", error: c.error });
       expect(calls.filter((x) => x === "list-parts" || x.startsWith("complete") || x === "stat" || x.startsWith("mark:"))).toEqual([]);
     }
     // Nothing reached the pipe: no part attempted, nothing to complete.
     for (const [stdout, error] of [[streamRecord(2, 0, "NA"), "CAPTURE_FAILED"], [streamRecord("NA", 0, "NA"), "SETUP_FAILED"]] as const) {
-      const { outcomes } = await runMain(fakeEffects({ remote: async () => ({ code: 0, stdout }) }).effects, ["zerone-testnet-1"]);
+      const { outcomes } = await runMain(fakeEffects({ remote: async () => ({ code: 0, stdout }) }).effects, ["zerone-1"], STREAM_CHAINS);
       expect(outcomes[0]).toMatchObject({ upload_status: "NOT_ATTEMPTED", multipart_status: "OPEN", error });
     }
   });
@@ -962,14 +958,14 @@ describe("streamed multipart capture: testnet rehearsed, mainnet joined 2026-11-
       expect(partsAreWhole(listed, 3)).toBe(false);
       const { effects, calls } = fakeEffects({ remote: async () => ({ code: 0, stdout: streamRecord(1, 3, 0, 200, 2 * PART_BYTES + 5) }) });
       effects.multipart.listParts = async () => listed;
-      const { code, outcomes } = await runMain(effects, ["zerone-testnet-1"]);
+      const { code, outcomes } = await runMain(effects, ["zerone-1"], STREAM_CHAINS);
       expect(code).toBe(1);
       expect(outcomes[0]).toMatchObject({ multipart_status: "OPEN", error: "MULTIPART_FAILED", landed_marker: "NOT_WRITTEN" });
       expect(calls.some((c) => c.startsWith("complete") || c === "stat")).toBe(false);
     }
     const failing = fakeEffects({ remote: async () => ({ code: 0, stdout: streamRecord(1, 1) }) });
     failing.effects.multipart.listParts = async () => { throw new Error(`${PRIVATE} ${URL_SENTINEL}`); };
-    const result = await runMain(failing.effects, ["zerone-testnet-1"]);
+    const result = await runMain(failing.effects, ["zerone-1"], STREAM_CHAINS);
     expect(result.outcomes[0].error).toBe("MULTIPART_FAILED");
     expect(result.logs.join("\n")).not.toContain(PRIVATE);
   });
@@ -978,39 +974,39 @@ describe("streamed multipart capture: testnet rehearsed, mainnet joined 2026-11-
     // Complete threw, but the object exists at the parts' sum: present, yet still a failure.
     const lost = fakeEffects({ remote: async () => ({ code: 0, stdout: streamRecord(1, 1) }) });
     lost.effects.multipart.complete = async () => { throw new Error(PRIVATE); };
-    let run = await runMain(lost.effects, ["zerone-testnet-1"]);
+    let run = await runMain(lost.effects, ["zerone-1"], STREAM_CHAINS);
     expect(run.code).toBe(1);
     expect(run.outcomes[0]).toMatchObject({ multipart_status: "COMPLETED", object_status: "PRESENT", upload_status: "PRESENT", error: "MULTIPART_FAILED", landed_marker: "NOT_WRITTEN" });
     expect(run.logs.join("\n")).not.toContain(PRIVATE);
     lost.effects.stat = async () => { throw new Error(PRIVATE); };
-    run = await runMain(lost.effects, ["zerone-testnet-1"]);
+    run = await runMain(lost.effects, ["zerone-1"], STREAM_CHAINS);
     expect(run.outcomes[0]).toMatchObject({ multipart_status: "UNKNOWN", object_status: "FAILED", upload_status: "FAILED", error: "MULTIPART_FAILED" });
     for (const size of [63, 65, 0, NaN]) {
       const { effects, calls } = fakeEffects({ remote: async () => ({ code: 0, stdout: streamRecord(1, 1) }), stat: async () => ({ size }) });
-      const { code, outcomes } = await runMain(effects, ["zerone-testnet-1"]);
+      const { code, outcomes } = await runMain(effects, ["zerone-1"], STREAM_CHAINS);
       expect(code).toBe(1);
       expect(outcomes[0]).toMatchObject({ multipart_status: "COMPLETED", object_status: "FAILED", error: "OBJECT_FAILED", landed_marker: "NOT_WRITTEN" });
       expect(calls.some((c) => c.startsWith("mark:"))).toBe(false);
     }
     // SSH failure after a clean record: completed and present, still red, no marker.
-    const ssh = await runMain(fakeEffects({ remote: async () => ({ code: 255, stdout: streamRecord(1, 1) }) }).effects, ["zerone-testnet-1"]);
+    const ssh = await runMain(fakeEffects({ remote: async () => ({ code: 255, stdout: streamRecord(1, 1) }) }).effects, ["zerone-1"], STREAM_CHAINS);
     expect(ssh.outcomes[0]).toMatchObject({ ssh_exit: 255, multipart_status: "COMPLETED", object_status: "PRESENT", error: "REMOTE_FAILED", landed_marker: "NOT_WRITTEN" });
   });
 
   test("records cross no protocols, and multipart setup failures never reach the remote", async () => {
-    for (const [chain, stdout] of [
-      ["zerone-testnet-1", record(1)], ["zerone-1", streamRecord(1)], ["zerone-testnet-1", streamRecord(1, MAX_PARTS + 1)],
-      ["zerone-testnet-1", streamRecord(141, 3, "OVER")], ["zerone-1", refuseRecord("HEAD_NOT_GNU")], ["zerone-1", refuseRecord("NO_BYTE_COUNT")],
+    for (const [streams, stdout] of [
+      [STREAM_CHAINS, record(1)], [STAGED_MAINNET, streamRecord(1)], [STREAM_CHAINS, streamRecord(1, MAX_PARTS + 1)],
+      [STREAM_CHAINS, streamRecord(141, 3, "OVER")], [STAGED_MAINNET, refuseRecord("HEAD_NOT_GNU")], [STAGED_MAINNET, refuseRecord("NO_BYTE_COUNT")],
     ] as const) {
       const { effects, calls } = fakeEffects({ remote: async () => ({ code: 0, stdout }) });
-      const { outcomes } = await runMain(effects, [chain]);
+      const { outcomes } = await runMain(effects, ["zerone-1"], streams);
       expect(outcomes[0].error).toBe("PROTOCOL_FAILED");
       expect(calls.some((c) => c === "list-parts" || c.startsWith("complete") || c === "stat")).toBe(false);
     }
     for (const create of [async () => { throw new Error(PRIVATE); }, async () => "", async () => "bad id", async () => "x".repeat(1025), async () => 7 as unknown as string]) {
       const { effects, calls } = fakeEffects();
       effects.multipart.create = create;
-      const { code, outcomes, logs } = await runMain(effects, ["zerone-testnet-1"]);
+      const { code, outcomes, logs } = await runMain(effects, ["zerone-1"], STREAM_CHAINS);
       expect(code).toBe(1);
       expect(outcomes[0]).toMatchObject({ error: "SETUP_FAILED", upload_status: "NOT_ATTEMPTED", multipart_status: "NOT_STARTED" });
       expect(calls).not.toContain("remote");
@@ -1019,19 +1015,9 @@ describe("streamed multipart capture: testnet rehearsed, mainnet joined 2026-11-
     // A command too long for one bash -c argument is refused before SSH.
     const { effects, calls } = fakeEffects();
     effects.multipart.presignPart = () => `${URL_SENTINEL}&pad=${"x".repeat(Math.ceil(MAX_REMOTE_COMMAND_BYTES / MAX_PARTS))}`;
-    const long = await runMain(effects, ["zerone-testnet-1"]);
+    const long = await runMain(effects, ["zerone-1"], STREAM_CHAINS);
     expect(long.outcomes[0]).toMatchObject({ error: "SETUP_FAILED", multipart_status: "OPEN" });
     expect(calls).not.toContain("remote");
-  });
-
-  test("the launchd exit stays 1 whenever mainnet skips, even when testnet's stream lands", async () => {
-    const remote: Effects["remote"] = async (chain, command) => ({ code: 0, stdout: chain === "zerone-1" ? skipRecord(7688868, 7789135) : answer(command) });
-    const { code, outcomes } = await runMain(fakeEffects({ remote, lastLandedBytes: async () => 6902331974 }).effects, []);
-    expect(code).toBe(1);
-    expect(outcomes.map((o) => [o.chain, o.error, o.landed_marker])).toEqual([
-      ["zerone-testnet-1", null, "WRITTEN"], ["zerone-1", "SKIPPED_LOW_DISK", "NOT_WRITTEN"],
-    ]);
-    expect((await runMain(fakeEffects().effects, [])).code).toBe(3);
   });
 
   test("V3 records are parsed strictly", () => {
@@ -1269,7 +1255,7 @@ describe("streamed capture integrity: GNU head and an independent byte count", (
     for (const bytes of ["NA", sum + 1, sum - 1, sum + 2 * 8, 0] as const) {
       const { effects, calls } = fakeEffects({ remote: async () => ({ code: 0, stdout: streamRecord(0, 3, 0, 200, bytes) }), stat: async () => { calls.push("stat"); return { size: sum }; } });
       effects.multipart.listParts = async () => { calls.push("list-parts"); return fullParts(3, 5); };
-      const { code, outcomes } = await runMain(effects, ["zerone-testnet-1"]);
+      const { code, outcomes } = await runMain(effects, ["zerone-1"], STREAM_CHAINS);
       expect(code).toBe(1);
       expect(outcomes[0]).toMatchObject({
         capture_status: "RAW_UNVERIFIED", parts: 3, stream_bytes: bytes === "NA" ? null : bytes, upload_status: "FAILED",
@@ -1281,11 +1267,11 @@ describe("streamed capture integrity: GNU head and an independent byte count", (
     // Equal: completed, sized and marked with the one number all three agree on.
     const { effects, calls } = fakeEffects({ remote: async () => ({ code: 0, stdout: streamRecord(0, 3, 0, 200, sum) }), stat: async () => { calls.push("stat"); return { size: sum }; } });
     effects.multipart.listParts = async () => { calls.push("list-parts"); return fullParts(3, 5); };
-    const landed = await runMain(effects, ["zerone-testnet-1"]);
+    const landed = await runMain(effects, ["zerone-1"], STREAM_CHAINS);
     expect(landed.code).toBe(3);
     expect(landed.outcomes[0]).toMatchObject({ stream_bytes: sum, multipart_status: "COMPLETED", object_status: "PRESENT", landed_marker: "WRITTEN", error: null });
     expect(calls.filter((c) => c === "list-parts" || c.startsWith("complete") || c === "stat" || c.startsWith("mark:")))
-      .toEqual(["list-parts", "complete:3", "stat", `mark:zerone-testnet-1:${sum}:EXCLUDED`]);
+      .toEqual(["list-parts", "complete:3", "stat", `mark:zerone-1:${sum}:EXCLUDED`]);
     // The staged chain never counts a stream.
     expect((await runMain(fakeEffects().effects, ["zerone-1"])).outcomes[0].stream_bytes).toBeNull();
   });
@@ -1294,10 +1280,10 @@ describe("streamed capture integrity: GNU head and an independent byte count", (
     for (const reason of ["HEAD_NOT_GNU", "NO_BYTE_COUNT"] as const) {
       for (const ssh of [0, 1]) {
         const { effects, calls } = fakeEffects({ remote: async () => { calls.push("remote"); return { code: ssh, stdout: refuseRecord(reason) }; } });
-        const { code, outcomes } = await runMain(effects, ["zerone-testnet-1"]);
+        const { code, outcomes } = await runMain(effects, ["zerone-1"], STREAM_CHAINS);
         expect(code).toBe(1);
         expect(outcomes[0]).toMatchObject({
-          chain: "zerone-testnet-1", capture_mode: "STREAMED_MULTIPART", capture_status: "SKIPPED", tar_exit: null, ssh_exit: ssh,
+          chain: "zerone-1", capture_mode: "STREAMED_MULTIPART", capture_status: "SKIPPED", tar_exit: null, ssh_exit: ssh,
           upload_status: "NOT_ATTEMPTED", object_status: "NOT_ATTEMPTED", parts: null, stream_bytes: null,
           multipart_status: "OPEN", landed_marker: "NOT_WRITTEN", error: `REFUSED_${reason}`,
         });
@@ -1310,7 +1296,7 @@ describe("streamed capture integrity: GNU head and an independent byte count", (
 describe("multipart signing and parsing (offline)", () => {
   const FAKE = { accessKeyId: "AKIDFAKEFAKEFAKEFAKE", secretAccessKey: "fakefakefakefakefakefakefakefakefakefake" };
   const signer = { endpoint: "https://fly.storage.tigris.dev", bucket: "kingdom-vault", region: "auto", ...FAKE };
-  const KEY = "chain/zerone-testnet-1/zerone-testnet-1-data-20261028T033300Z-0b8f7a1e-3c2d-4e5f-8a9b-0c1d2e3f4a5b.tar.gz";
+  const KEY = "chain/zerone-1/zerone-1-data-20261028T033300Z-0b8f7a1e-3c2d-4e5f-8a9b-0c1d2e3f4a5b.tar.gz";
 
   test("our presigned URL is byte-identical to Bun.S3Client's for the same instant", () => {
     // Bun's presign is computed locally; it is the signer the nightly upload already uses against Tigris.
@@ -1437,7 +1423,8 @@ esac
 
 type Wake = { afterMs: number; jumpMs: number; whenPids: number };
 
-function flyctlFixture(modes: Record<"zerone-testnet-1" | "zerone-1", string>) {
+// streams: the streamed set main is given; undefined is production's STREAM_CHAINS.
+function flyctlFixture(modes: Record<Chain, string>, streams?: readonly Chain[]) {
   const base = mkdtempSync(join(tmpdir(), "chain-backup-timeout-"));
   for (const dir of ["bin", "home", "tmp"]) mkdirSync(join(base, dir));
   writeFileSync(join(base, "bin", "flyctl"), FAKE_FLYCTL, { mode: 0o700 });
@@ -1452,7 +1439,7 @@ case "$3" in agenttool-tigris-access-key) printf '${FIXTURE_ACCESS_KEY}' ;; agen
   for (const fake of ["flyctl", "security"]) spawnSync(join(base, "bin", fake), [], { env: { PATH: join(base, "bin"), FIXTURE: warm } });
   const env = {
     PATH: join(base, "bin"), HOME: join(base, "home"), TMPDIR: join(base, "tmp"), FIXTURE: base, LC_ALL: "C",
-    BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0", MODE_zerone_testnet_1: modes["zerone-testnet-1"], MODE_zerone_1: modes["zerone-1"],
+    BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0", MODE_zerone_1: modes["zerone-1"],
   };
   const lines = (name: string) => existsSync(join(base, name)) ? readFileSync(join(base, name), "utf8").trim().split("\n").filter(Boolean) : [];
   const pids = () => lines("pids").map(Number);
@@ -1496,7 +1483,7 @@ if (wake) {
 const clock = { wall: () => Date.now() + jump, mono: () => performance.now() };
 const logs: string[] = [];
 const started = Date.now();
-const code = await main(${JSON.stringify(chains)}, undefined, (line: string) => logs.push(line), { ...LIMITS, ...${JSON.stringify(limits)}, clock }, ["zerone-testnet-1"]);
+const code = await main(${JSON.stringify(chains)}, undefined, (line: string) => logs.push(line), { ...LIMITS, ...${JSON.stringify(limits)}, clock }, ${streams ? JSON.stringify(streams) : "undefined"});
 console.log(JSON.stringify({ code, logs, stats, s3ops, elapsed: Date.now() - started, sinceWake: wokeAt === null ? null : Date.now() - wokeAt, active: activeChildCount() }));
 // As the real entry point does: exit outright, abandoning anything still pending.
 process.exit(0);
@@ -1542,7 +1529,7 @@ describe("hard bounds: no SSH session, and no run, outlives its bound", () => {
     // Testnet's slowest observed capture is about 2h34m (streamed, 2026-10-29); throttled tar alone took 2h05-2h19.
     expect(SSH_TIMEOUT_MS).toBe(4 * 3600_000);
     expect([CREDENTIAL_TIMEOUT_MS, KILL_GRACE_MS, FINISH_RESERVE_MS]).toEqual([60_000, 10_000, 600_000]);
-    // Room for both chains' full SSH bounds, and over by 11:33 after a 03:33 start.
+    // Room for two full SSH bounds, and over by 11:33 after a 03:33 start.
     expect(RUN_DEADLINE_MS).toBe(8 * 3600_000);
     expect(RUN_DEADLINE_MS).toBeGreaterThanOrEqual(2 * SSH_TIMEOUT_MS);
     expect(RUN_DEADLINE_MS).toBeLessThan(24 * 3600_000 - SSH_TIMEOUT_MS);
@@ -1550,26 +1537,25 @@ describe("hard bounds: no SSH session, and no run, outlives its bound", () => {
   });
 
   test("a session that never returns is killed at its bound, whole group and SIGKILL past an ignored SIGTERM", async () => {
-    const f = flyctlFixture({ "zerone-testnet-1": "hang", "zerone-1": "hang" });
+    const f = flyctlFixture({ "zerone-1": "hang" });
     try {
       const run = f.run(FAST);
       expect(run.code).toBe(1);
       expect(run.stderr).toBe("");
-      // Each chain waits its bound and the grace, no more; mainnet still runs after testnet hangs.
-      expect(run.elapsed).toBeLessThan(2 * (1500 + 400) + 3000);
-      expect(f.flyctlCalls()).toEqual(["zerone-testnet-1", "zerone-1"]);
+      // The session waits its bound and the grace, no more.
+      expect(run.elapsed).toBeLessThan(1500 + 400 + 3000);
+      expect(f.flyctlCalls()).toEqual(["zerone-1"]);
       expect(run.outcomes.map((o: any) => [o.chain, o.error, o.ssh_exit, o.capture_status, o.upload_status, o.landed_marker])).toEqual([
-        ["zerone-testnet-1", "TIMEOUT_SSH", 137, "FAILED", "FAILED", "NOT_WRITTEN"],
         ["zerone-1", "TIMEOUT_SSH", 137, "FAILED", "FAILED", "NOT_WRITTEN"],
       ]);
       expect(run.outcomes[0].multipart_status).toBe("OPEN");
       expect(run.s3ops).toEqual(["create"]);
       expect(run.stats).toBe(0);
       expect(f.markers()).toEqual([]);
-      expect(f.pids()).toHaveLength(4);
+      expect(f.pids()).toHaveLength(2);
       expect(await allGone(f.pids())).toEqual([]);
       // What the session said before it hung is kept.
-      for (const chain of ["zerone-testnet-1", "zerone-1"]) {
+      for (const chain of ["zerone-1"]) {
         const { text } = f.transcript(chain);
         // Named and headed like the object's capture id; never the command.
         expect(text).toMatch(new RegExp(`^# kingdom\\.chain-backup\\.transcript/1 chain=${chain} capture=[0-9]{8}T[0-9]{6}Z-[0-9a-f-]{36} started=\\S+ bound_s=2\\n`));
@@ -1581,72 +1567,80 @@ describe("hard bounds: no SSH session, and no run, outlives its bound", () => {
   }, 30000);
 
   test("an early exit without a record is a protocol failure, not a wait, and its words are kept redacted", async () => {
-    const f = flyctlFixture({ "zerone-testnet-1": "early", "zerone-1": "linger" });
-    try {
-      // A long bound: nothing here may wait for it.
-      const run = f.run({ ...FAST, sshMs: 20_000 });
-      expect(run.code).toBe(1);
-      expect(run.elapsed).toBeLessThan(5000);
-      expect(run.outcomes.map((o: any) => [o.chain, o.error, o.ssh_exit, o.landed_marker])).toEqual([
-        ["zerone-testnet-1", "PROTOCOL_FAILED", 1, "NOT_WRITTEN"], ["zerone-1", "PROTOCOL_FAILED", 1, "NOT_WRITTEN"],
-      ]);
-      expect(f.markers()).toEqual([]);
-      // The descendant that held mainnet's pipes after flyctl exited was ended too.
-      expect(f.pids()).toHaveLength(3);
-      expect(await allGone(f.pids())).toEqual([]);
-      const { path, text } = f.transcript("zerone-testnet-1");
-      expect(statSync(path).mode & 0o777).toBe(0o600);
-      expect(statSync(f.runs).mode & 0o777).toBe(0o700);
-      expect(text).toContain("err bash: -c: line 9: syntax error near unexpected token");
-      expect(text).toMatch(/err curl: \(22\) error: 403 .*\[url\]/);
-      expect(text).toContain("err Authorization: [redacted]");
-      expect(text).toContain("err Error: no access token available. Please login with 'flyctl auth login'");
-      // The part URLs' line is far over the line bound: dropped whole, never cut.
-      expect(text).toContain("[line over 16384 characters not kept]");
-      expect(text).toMatch(/# exit=1 timed_out=false /);
-      const everything = [text, f.transcript("zerone-1").text, ...run.logs].join("\n");
-      for (const secret of [FIXTURE_ACCESS_KEY, FIXTURE_SECRET_KEY, "fixture-bearer-token", "fm2_fixture", "https://", "X-Amz-Signature=", "X-Amz-Credential="]) {
-        expect(everything).not.toContain(secret);
-      }
-      expect(everything).not.toMatch(/[0-9a-f]{64}/);
-    } finally { f.close(); }
+    // early: flyctl fails at once, echoing what it choked on; linger: it exits, but a descendant holds its pipes.
+    for (const mode of ["early", "linger"]) {
+      const f = flyctlFixture({ "zerone-1": mode });
+      try {
+        // A long bound: nothing here may wait for it.
+        const run = f.run({ ...FAST, sshMs: 20_000 });
+        expect(run.code).toBe(1);
+        expect(run.elapsed).toBeLessThan(5000);
+        expect(run.outcomes.map((o: any) => [o.chain, o.error, o.ssh_exit, o.landed_marker])).toEqual([
+          ["zerone-1", "PROTOCOL_FAILED", 1, "NOT_WRITTEN"],
+        ]);
+        expect(f.markers()).toEqual([]);
+        // The descendant that held the pipes after flyctl exited was ended too.
+        expect(f.pids()).toHaveLength(mode === "linger" ? 2 : 1);
+        expect(await allGone(f.pids())).toEqual([]);
+        const { path, text } = f.transcript("zerone-1");
+        expect(statSync(path).mode & 0o777).toBe(0o600);
+        expect(statSync(f.runs).mode & 0o777).toBe(0o700);
+        if (mode === "early") {
+          expect(text).toContain("err bash: -c: line 9: syntax error near unexpected token");
+          expect(text).toMatch(/err curl: \(22\) error: 403 .*\[url\]/);
+          expect(text).toContain("err Authorization: [redacted]");
+          expect(text).toContain("err Error: no access token available. Please login with 'flyctl auth login'");
+          // The part URLs' line is far over the line bound: dropped whole, never cut.
+          expect(text).toContain("[line over 16384 characters not kept]");
+        }
+        expect(text).toMatch(/# exit=1 timed_out=false /);
+        const everything = [text, ...run.logs].join("\n");
+        for (const secret of [FIXTURE_ACCESS_KEY, FIXTURE_SECRET_KEY, "fixture-bearer-token", "fm2_fixture", "https://", "X-Amz-Signature=", "X-Amz-Credential="]) {
+          expect(everything).not.toContain(secret);
+        }
+        expect(everything).not.toMatch(/[0-9a-f]{64}/);
+      } finally { f.close(); }
+    }
   }, 30000);
 
   test("a record that arrived before the bound is read, but a timed-out session never writes a marker", async () => {
-    const f = flyctlFixture({ "zerone-testnet-1": "record", "zerone-1": "record" });
-    try {
-      const run = f.run(FAST);
-      expect(run.code).toBe(1);
-      expect(run.outcomes[0]).toMatchObject({
-        chain: "zerone-testnet-1", error: "TIMEOUT_SSH", ssh_exit: 143, tar_exit: 1, parts: 1, stream_bytes: 64,
-        multipart_status: "COMPLETED", object_status: "PRESENT", upload_status: "PRESENT", landed_marker: "NOT_WRITTEN",
-      });
-      expect(run.outcomes[1]).toMatchObject({
-        chain: "zerone-1", error: "TIMEOUT_SSH", ssh_exit: 143, tar_exit: 1, upload_exit: 0, object_status: "PRESENT", landed_marker: "NOT_WRITTEN",
-      });
-      expect(run.s3ops).toEqual(["create", "list", "complete"]);
-      expect(run.stats).toBe(2);
-      expect(f.markers()).toEqual([]);
-      expect(await allGone(f.pids())).toEqual([]);
-      expect(f.transcript("zerone-testnet-1").text).toMatch(/\+[0-9.]+s out CHAIN_BACKUP_V3 tar=1 parts=1 bytes=64 upload=0 http=200\n/);
-      expect(f.transcript("zerone-1").text).toMatch(/\+[0-9.]+s out CHAIN_BACKUP_V2 tar=1 upload=0 http=200\n[^]*# exit=143 timed_out=true /);
-    } finally { f.close(); }
+    // Streamed, as production runs mainnet, then staged, its rollback.
+    for (const streams of [undefined, STAGED_MAINNET]) {
+      const f = flyctlFixture({ "zerone-1": "record" }, streams);
+      try {
+        const run = f.run(FAST);
+        expect(run.code).toBe(1);
+        expect(run.outcomes[0]).toMatchObject(streams ? {
+          chain: "zerone-1", error: "TIMEOUT_SSH", ssh_exit: 143, tar_exit: 1, upload_exit: 0, object_status: "PRESENT", landed_marker: "NOT_WRITTEN",
+        } : {
+          chain: "zerone-1", error: "TIMEOUT_SSH", ssh_exit: 143, tar_exit: 1, parts: 1, stream_bytes: 64,
+          multipart_status: "COMPLETED", object_status: "PRESENT", upload_status: "PRESENT", landed_marker: "NOT_WRITTEN",
+        });
+        expect(run.s3ops).toEqual(streams ? [] : ["create", "list", "complete"]);
+        expect(run.stats).toBe(1);
+        expect(f.markers()).toEqual([]);
+        expect(await allGone(f.pids())).toEqual([]);
+        expect(f.transcript("zerone-1").text).toMatch(streams
+          ? /\+[0-9.]+s out CHAIN_BACKUP_V2 tar=1 upload=0 http=200\n[^]*# exit=143 timed_out=true /
+          : /\+[0-9.]+s out CHAIN_BACKUP_V3 tar=1 parts=1 bytes=64 upload=0 http=200\n[^]*# exit=143 timed_out=true /);
+      } finally { f.close(); }
+    }
   }, 30000);
 
   test("a clean session is not slowed by the bounds and still lands, marks and keeps its transcript", async () => {
-    const f = flyctlFixture({ "zerone-testnet-1": "clean", "zerone-1": "clean" });
+    const f = flyctlFixture({ "zerone-1": "clean" });
     try {
       const run = f.run({ ...FAST, killGraceMs: 3000 });
       expect(run.code).toBe(3);
       expect(run.elapsed).toBeLessThan(2500);
-      expect(run.outcomes.map((o: any) => [o.error, o.ssh_exit, o.landed_marker])).toEqual([[null, 0, "WRITTEN"], [null, 0, "WRITTEN"]]);
-      expect(f.markers().sort()).toEqual(["zerone-1.landed", "zerone-testnet-1.landed"]);
-      expect(f.transcript("zerone-testnet-1").text).toMatch(/# exit=0 timed_out=false /);
+      expect(run.outcomes.map((o: any) => [o.error, o.ssh_exit, o.landed_marker])).toEqual([[null, 0, "WRITTEN"]]);
+      expect(f.markers().sort()).toEqual(["zerone-1.landed"]);
+      expect(f.transcript("zerone-1").text).toMatch(/# exit=0 timed_out=false /);
     } finally { f.close(); }
   }, 30000);
 
-  test("the run's deadline cuts the session it is in and starts no chain after it", async () => {
-    const f = flyctlFixture({ "zerone-testnet-1": "hang", "zerone-1": "hang" });
+  test("the run's deadline cuts the session it is in", async () => {
+    const f = flyctlFixture({ "zerone-1": "hang" });
     try {
       // The SSH bound alone would wait a minute; the run's deadline less its reserve comes first.
       // The reserve covers the session's cleanup: the grace, then up to about 1 s of repeated
@@ -1654,11 +1648,10 @@ describe("hard bounds: no SSH session, and no run, outlives its bound", () => {
       const run = f.run({ ...FAST, sshMs: 60_000, runDeadlineMs: 4000, finishReserveMs: 2000, killGraceMs: 300 });
       expect(run.code).toBe(1);
       expect(run.elapsed).toBeLessThan(7000);
-      expect(f.flyctlCalls()).toEqual(["zerone-testnet-1"]);
+      expect(f.flyctlCalls()).toEqual(["zerone-1"]);
       expect(run.outcomes.map((o: any) => [o.chain, o.error, o.landed_marker])).toEqual([
-        ["zerone-testnet-1", "TIMEOUT_SSH", "NOT_WRITTEN"], ["zerone-1", "TIMEOUT_DEADLINE", "NOT_WRITTEN"],
+        ["zerone-1", "TIMEOUT_SSH", "NOT_WRITTEN"],
       ]);
-      expect(run.outcomes[1]).toMatchObject({ upload_status: "NOT_ATTEMPTED", multipart_status: "NOT_STARTED", ssh_exit: null });
       expect(await allGone(f.pids())).toEqual([]);
     } finally { f.close(); }
   }, 30000);
@@ -1669,14 +1662,14 @@ describe("hard bounds: no SSH session, and no run, outlives its bound", () => {
     // session is untouched; if the session's fires first, it is inside its SIGKILL
     // grace (SIGTERM is ignored here). Either way main must not return, and the
     // process exit, with the group alive.
-    const f = flyctlFixture({ "zerone-testnet-1": "hang", "zerone-1": "hang" });
+    const f = flyctlFixture({ "zerone-1": "hang" });
     try {
       const run = f.run({ ...FAST, sshMs: 60_000, runDeadlineMs: 30_000, finishReserveMs: 500, killGraceMs: 2000, tickMs: 200 }, [],
         { afterMs: 1000, jumpMs: 10 * 3600_000, whenPids: 2 });
       expect(run.code).toBe(1);
-      expect(f.flyctlCalls()).toEqual(["zerone-testnet-1"]);
+      expect(f.flyctlCalls()).toEqual(["zerone-1"]);
       expect(run.outcomes.map((o: any) => [o.chain, o.error, o.landed_marker])).toEqual([
-        ["zerone-testnet-1", "TIMEOUT_DEADLINE", "NOT_WRITTEN"], ["zerone-1", "TIMEOUT_DEADLINE", "NOT_WRITTEN"],
+        ["zerone-1", "TIMEOUT_DEADLINE", "NOT_WRITTEN"],
       ]);
       // main waited out the grace for the SIGKILL, and then held no child.
       expect(run.sinceWake).toBeGreaterThanOrEqual(2000);
@@ -1692,7 +1685,7 @@ describe("hard bounds: no SSH session, and no run, outlives its bound", () => {
   test("a runner killed outright still takes its child group with it, through the lifeline", async () => {
     // SIGKILL, a crash or a signal skip every exit path main controls; the child
     // leads its own group, so only its lifeline is left to end it.
-    const f = flyctlFixture({ "zerone-testnet-1": "hang", "zerone-1": "hang" });
+    const f = flyctlFixture({ "zerone-1": "hang" });
     try {
       const runner = f.start({ ...FAST, sshMs: 20_000, killGraceMs: 500 });
       const until = Date.now() + 25_000;
@@ -1713,12 +1706,12 @@ describe("hard bounds: no SSH session, and no run, outlives its bound", () => {
     const { effects, calls } = fakeEffects({ stat: async () => { await Bun.sleep(700); calls.push("stat"); return { size: 64 }; } });
     const logs: string[] = [];
     const started = Date.now();
-    expect(await main([], async () => effects, (line) => logs.push(line), tight, STAGED_MAINNET)).toBe(1);
+    expect(await main([], async () => effects, (line) => logs.push(line), tight, STREAM_CHAINS)).toBe(1);
     expect(Date.now() - started).toBeLessThan(650);
     expect(logs.map((line) => JSON.parse(line)).map((o) => [o.chain, o.error, o.landed_marker])).toEqual([
-      ["zerone-testnet-1", "TIMEOUT_DEADLINE", "NOT_WRITTEN"], ["zerone-1", "TIMEOUT_DEADLINE", "NOT_WRITTEN"],
+      ["zerone-1", "TIMEOUT_DEADLINE", "NOT_WRITTEN"],
     ]);
-    // The first chain is logged as it stood at the deadline: completed, its stat still pending.
+    // The chain is logged as it stood at the deadline: completed, its stat still pending.
     expect(JSON.parse(logs[0])).toMatchObject({ multipart_status: "COMPLETED", upload_status: "FAILED" });
     await Bun.sleep(800);
     expect(calls).toContain("stat");
@@ -1730,7 +1723,15 @@ describe("hard bounds: no SSH session, and no run, outlives its bound", () => {
     // Effects that never come up are cut at the deadline too.
     const stuck: string[] = [];
     expect(await main([], () => new Promise<Effects>(() => {}), (line) => stuck.push(line), tight, STAGED_MAINNET)).toBe(1);
-    expect(stuck.map((line) => JSON.parse(line).error)).toEqual(["TIMEOUT_DEADLINE", "TIMEOUT_DEADLINE"]);
+    expect(stuck.map((line) => JSON.parse(line).error)).toEqual(["TIMEOUT_DEADLINE"]);
+    // No chain starts inside the finish reserve: it is logged and nothing is created or sent.
+    const late = fakeEffects();
+    const reserved: string[] = [];
+    expect(await main([], async () => late.effects, (line) => reserved.push(line), { ...tight, finishReserveMs: 300 }, STREAM_CHAINS)).toBe(1);
+    expect(reserved.map((line) => JSON.parse(line))).toMatchObject([
+      { chain: "zerone-1", error: "TIMEOUT_DEADLINE", upload_status: "NOT_ATTEMPTED", multipart_status: "NOT_STARTED", ssh_exit: null },
+    ]);
+    expect(late.calls).toEqual([]);
   });
 
   test("deadlines count wall-clock time, so hours the Mac sleeps through still count", async () => {
