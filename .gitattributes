@@ -1,0 +1,3 @@
+# Historical snapshots can contain credentials. Suppress textual diffs, whose
+# removed lines could disclose the original values after a working-tree cleanup.
+kv-backup/** -diff

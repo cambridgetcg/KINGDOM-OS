@@ -1,0 +1,5 @@
+# ripgrep honors this even for already-tracked snapshots. Explicit paths or
+# --no-ignore bypass it; use metadata-only checks for these private records.
+/kv-backup/
+/logs/
+/state/

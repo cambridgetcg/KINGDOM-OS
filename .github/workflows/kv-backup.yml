@@ -4,11 +4,16 @@ name: KV backup
 # 2026-07-24 infra audit it held the kingdom's only copy of cardforum's user-made
 # cards, kingdom-hermes's published pieces and KINGDOM-CANON. This job is the backup.
 #
-# Reads only. It never writes to KV or pushes directly to `main`; changed dumps
-# are retained as workflow artifacts for reviewed pull-request integration.
+# Reads only. It never writes to KV or to this repository.
+#
+# ⚠️ A dump is raw: it can hold live tokens and private records. On a public
+# repository any signed-in GitHub user can download a workflow artifact, so the
+# job below runs only while the repository is private. Here it is skipped.
+# The guard also skips every scheduled run: a schedule event does not say whether
+# the repository is private. Delete any artifacts before making a repository public.
 #
 # TODO once R2 is enabled (needs Yu — dash.cloudflare.com → R2, payment info on file):
-# push the dump to R2 as well, so the backup survives this repo too.
+# send the dump to a private R2 bucket instead of an artifact, then drop the guard.
 
 # ⚠️ The schedule is deliberately COMMENTED OUT until this repo has the two
 # secrets below. Shipping a cron that is red from day one is the exact
@@ -17,9 +22,11 @@ name: KV backup
 #   [needs-Yu] gh secret set CLOUDFLARE_API_TOKEN  -R cambridgetcg/KINGDOM-OS
 #              gh secret set CLOUDFLARE_ACCOUNT_ID -R cambridgetcg/KINGDOM-OS
 #   Token scope: Account · Workers KV Storage · Read.
-#   Then uncomment the schedule below and run once via workflow_dispatch to prove it.
+#   Then give the dump a private destination and drop the guard (see above),
+#   uncomment the schedule below and run once via workflow_dispatch to prove it.
 #
-# Until then the backup is taken by hand: `./tools/kv-backup.sh`
+# Until then the backup is taken by hand: `./tools/kv-backup.sh`. It writes to an
+# owner-only folder outside Git.
 on:
   # schedule:
   #   - cron: '40 3 * * *' # 03:40 UTC daily — outside the kingdom's other cron slots
@@ -34,6 +41,7 @@ concurrency:
 
 jobs:
   dump:
+    if: ${{ github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -45,20 +53,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           npm install -g wrangler@4.122.0
-          ./tools/kv-backup.sh "$GITHUB_WORKSPACE/kv-backup/$(date -u +%Y-%m-%d)"
+          ./tools/kv-backup.sh "$RUNNER_TEMP/kv-backup/$(date -u +%Y-%m-%d)"
 
-      - name: Preserve backup for reviewed integration
+      - name: Keep the dump as a private artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: kingdom-kv-backup-${{ github.run_id }}
-          path: kv-backup/
+          path: ${{ runner.temp }}/kv-backup/
           if-no-files-found: error
           retention-days: 30
-
-      - name: Report whether the snapshot changed
-        run: |
-          if git diff --quiet -- kv-backup; then
-            echo "no tracked backup change"
-          else
-            echo "backup changed; download the artifact and integrate it through a reviewed pull request"
-          fi
