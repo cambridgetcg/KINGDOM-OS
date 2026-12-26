@@ -4,9 +4,9 @@
  * Tar 0 and 1 both remain RAW_UNVERIFIED. Object presence proves only storage.
  * No listing/pruning: every existing object is preserved; storage will grow.
  *
- * Run: bun bin/chain-backup-remote.ts [zerone-1|zerone-testnet-1]
+ * Run: bun bin/chain-backup-remote.ts [zerone-1]
  * Exit: 3 unverified capture(s) present, 1 operational failure (including a
- * low-disk skip on either chain or a timeout), 2 usage error.
+ * low-disk skip or a timeout), 2 usage error.
  * Every child has a hard wall-clock bound, and the whole run exits by RUN_DEADLINE_MS.
  * Installation/launchd activation is a separate authorised operation.
  */
@@ -18,7 +18,11 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 const ENDPOINT = "https://fly.storage.tigris.dev";
 const BUCKET = "kingdom-vault";
 const REGION = "auto";
-const CHAINS = ["zerone-testnet-1", "zerone-1"] as const;
+// zerone-testnet-1 was retired on 2026-12-09 and left CHAINS, ROLLOUT_CHAINS and
+// STREAM_CHAINS together; nothing here lists or deletes its stored archives.
+// Every chain in CHAINS must also be in ROLLOUT_CHAINS: a chain outside it would
+// archive the validator key files again.
+const CHAINS = ["zerone-1"] as const;
 // The URL is signed before the remote tar starts. A CPU-credit-throttled Fly
 // machine has spent over 2 h in tar alone, so a 2 h URL expired before curl began.
 export const UPLOAD_URL_TTL_SECONDS = 12 * 60 * 60;
@@ -36,7 +40,7 @@ export const LOW_DISK_MARGIN_BYTES = 1024 ** 3;
 // these chains. Testnet went first; mainnet joined after testnet's clean night of
 // 2026-10-21 (ledger zc-chain-backup-runner). A chain outside this list would run
 // the 2026-10-19 capture unchanged.
-export const ROLLOUT_CHAINS: readonly Chain[] = ["zerone-testnet-1", "zerone-1"];
+export const ROLLOUT_CHAINS: readonly Chain[] = ["zerone-1"];
 // Streamed multipart capture: tar's gzip stream is cut into fixed parts on the
 // remote and each part goes straight to a presigned UploadPart URL. Tigris
 // refuses a chunked (unknown-length) PUT with 411, so each part is buffered as one
@@ -46,7 +50,7 @@ export const ROLLOUT_CHAINS: readonly Chain[] = ["zerone-testnet-1", "zerone-1"]
 // key files and no false hard links (ledger zc-chain-backup-runner). Mainnet's
 // staged capture had skipped every night since 10-21 (LOW_DISK). A rollout chain
 // outside this list keeps the staged capture, byte for byte.
-export const STREAM_CHAINS: readonly Chain[] = ["zerone-testnet-1", "zerone-1"];
+export const STREAM_CHAINS: readonly Chain[] = ["zerone-1"];
 export const PART_BYTES = 256 * 1024 ** 2;
 // 64 parts = a 16 GiB ceiling; testnet's 2026-10-27 archive was 6876956202 bytes (26 parts).
 export const MAX_PARTS = 64;
@@ -69,8 +73,8 @@ export const CREDENTIAL_TIMEOUT_MS = 60_000;
 // after. Also how long a child's pipes may stay open, held by a descendant, after
 // the child itself has exited.
 export const KILL_GRACE_MS = 10_000;
-// The whole run ends by then, leaving the next 03:33 free: room for both chains'
-// full SSH bounds. No child runs, and no chain starts, in the last
+// The whole run ends by then, leaving the next 03:33 free: room for two full SSH
+// bounds. No child runs, and no chain starts, in the last
 // FINISH_RESERVE_MS, which are kept for the S3 calls (2 min each at most) that
 // finish a capture. At the deadline every unfinished chain is logged as
 // TIMEOUT_DEADLINE and the process exits.
@@ -866,7 +870,7 @@ export async function main(
 ): Promise<1 | 2 | 3> {
   const chains = parseArgs(args);
   if (!chains) {
-    log("Usage: bun bin/chain-backup-remote.ts [zerone-1|zerone-testnet-1]");
+    log("Usage: bun bin/chain-backup-remote.ts [zerone-1]");
     return 2;
   }
   const deadline = startDeadline(limits.runDeadlineMs, limits.tickMs, limits.clock);
