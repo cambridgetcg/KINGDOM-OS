@@ -70,7 +70,7 @@ beforeAll(() => {
     "scripts/embed-registry.ts": [
       "const src = process.env.KINGDOM_REGISTRY!;",
       "const doc = Bun.YAML.parse(await Bun.file(src).text()) as any;",
-      "await Bun.write(new URL('../src/registry.gen.json', import.meta.url).pathname, JSON.stringify({ count: doc.services.length, src }));",
+      "await Bun.write(new URL('../src/registry.gen.json', import.meta.url).pathname, JSON.stringify({ count: doc.services.length, src, registry: process.env.KINGDOM_REGISTRY_COMMIT, server: process.env.KINGDOM_MCP_COMMIT }));",
       "",
     ].join("\n"),
   });
@@ -107,6 +107,8 @@ describe("bin/deploy.sh", () => {
     const embedded = JSON.parse(readFileSync(join(tree, "src/registry.gen.json"), "utf8"));
     expect(embedded.count).toBe(2);
     expect(embedded.src).toBe(join(work, "kingdom-os", "REGISTRY.yaml"));
+    expect(embedded.server).toBe(mcpSha); // the build names the commits it was made from
+    expect(embedded.registry).toBe(git(join(base, "kos"), "rev-parse", "HEAD"));
   });
 
   test("a real run deploys the archived tree, not a checkout, and cleans up", () => {
