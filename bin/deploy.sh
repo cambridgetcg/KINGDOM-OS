@@ -103,8 +103,10 @@ case "$TARGET" in
   kingdom-mcp)
     MCP="$(fetch kingdom-mcp "$MCP_URL" "$MCP_REF")"
     KOS="$(fetch kingdom-os "$KOS_URL" "$KOS_REF")"
-    # the public-safe registry subset comes from KINGDOM-OS main, never ~/Desktop
-    ( cd "$MCP" && KINGDOM_REGISTRY="$KOS/REGISTRY.yaml" bun scripts/embed-registry.ts )
+    # the visitor's registry subset comes from KINGDOM-OS main, never ~/Desktop;
+    # both commits go into the build, so /health can say what is running
+    ( cd "$MCP" && KINGDOM_REGISTRY="$KOS/REGISTRY.yaml" KINGDOM_REGISTRY_COMMIT="$(cat "$KOS.sha")" \
+        KINGDOM_MCP_COMMIT="$(cat "$MCP.sha")" bun scripts/embed-registry.ts )
     publish "deploy kingdom-mcp to Fly" bash -c 'cd "$1" && fly deploy --ha=false' _ "$MCP"
     verify_contains "https://mcp.thekingdom.dev/health" '"ok":true'
     ;;
