@@ -653,7 +653,7 @@ function renderCatalog(repos: Repo[]): string {
     if (inLayer.length === 0) continue
     out.push(`## ${layer}`)
     out.push('')
-    out.push('| repo | location | kind | domain | state | card | claude | wake | fate | purpose |')
+    out.push('| repo | location | kind | domain | state | card | CLAUDE.md | wake | fate | purpose |')
     out.push('|---|---|---|---|---|:--:|:--:|:--:|:--:|---|')
     for (const r of inLayer) {
       out.push(`| **${markdownCell(r.name)}** | <code>${markdownCell(displayPath(r.path))}</code> | ${markdownCell(r.kind)} | ${markdownCell(r.domain)} | ${markdownCell(r.state)} | ${tick(r.conformance.card)} | ${tick(r.conformance.claudeMd)} | ${tick(r.conformance.wake)} | ${tick(r.conformance.fate)} | ${markdownCell(r.purpose)} |`)
