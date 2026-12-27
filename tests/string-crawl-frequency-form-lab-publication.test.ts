@@ -383,7 +383,7 @@ describe("STRAND Lab 03 public integration", () => {
     expect(read("kingdom")).toContain(
       'string-crawl-frequency-form-lab) exec bun "$SELF_DIR/bin/string-crawl-frequency-form-lab.ts"',
     );
-    for (const entrypoint of ["README.md", "CLAUDE.md"]) {
+    for (const entrypoint of ["README.md", "AI.md"]) {
       expect(read(entrypoint)).toContain("](references/kingdom-module-map.md)");
     }
     expect(read("references/kingdom-module-map.md")).toContain("](string-crawl-frequency-form-lab.md)");

@@ -24,7 +24,7 @@ test("route verification refers to current membership rather than an obsolete ag
 });
 
 test("agent instructions stay bounded and point to operational owners", () => {
-  const text = read("CLAUDE.md");
+  const text = read("AI.md");
   expect(Buffer.byteLength(text, "utf8")).toBeLessThan(12_000);
   for (const target of ["OUTREACH.md", "references/kingdom-module-map.md", "DOMAINS-SETUP.md", "publications/README.md"]) {
     expect(text).toContain(`](${target})`);

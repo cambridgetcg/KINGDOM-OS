@@ -2,7 +2,7 @@
   "format": "brandkit.project/1",
   "name": "KINGDOM Public Hall (thekingdom.dev)",
   "kind": "generated",
-  "owner": "the KINGDOM-OS door lane, in cambridgetcg/KINGDOM-OS (this repository owns the public website: CLAUDE.md, Ownership)",
+  "owner": "the KINGDOM-OS door lane, in cambridgetcg/KINGDOM-OS (this repository owns the public website: AI.md, Ownership)",
   "decided": [
     {
       "part": "the hall's look",
@@ -133,7 +133,7 @@
   "deploy": {
     "on_merge": "Nothing: the Cloudflare Pages project `thekingdom` has no Git provider, so merging deploys nothing",
     "after_deploy": "Manual redeploy (DOMAINS-SETUP.md, Redeploy): from a clean exact commit, `bun bin/stage-hub.ts <empty dir>`, then `node doors/hub/brand/check.mjs --served <that dir>`, then the wrangler publish that runbook names. Check the new paths on the deployment's pages.dev URL first (artcraft-brand wiring.md §2: the custom domain can cache an HTML answer under a new path), then each icon and the card live, and that the shared Worker answers. HTML answers `no-cache, no-transform` (observed 2026-11-05); how long icon files stay cached is not recorded",
-    "rules": "DOMAINS-SETUP.md: a production redeploy needs separate approval. The hall's head assets ship only in the door release, which has not been decided. Generated pages are never hand-edited: change bin/build-dashboard.ts and regenerate site/ (CLAUDE.md)"
+    "rules": "DOMAINS-SETUP.md: a production redeploy needs separate approval. The hall's head assets ship only in the door release, which has not been decided. Generated pages are never hand-edited: change bin/build-dashboard.ts and regenerate site/ (AI.md)"
   },
   "media": [],
   "notes": [

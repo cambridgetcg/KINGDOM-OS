@@ -361,7 +361,7 @@ describe("STRAND Observation Membrane public integration", () => {
     expect(liveChecker).toContain("checkStrandObservationMembraneTriple");
     expect(liveChecker).toContain('familyActive("strand-observation-membrane")');
     expect(liveChecker).not.toContain("observeStrandObservationMembraneLive");
-    for (const entrypoint of ["README.md", "CLAUDE.md"]) {
+    for (const entrypoint of ["README.md", "AI.md"]) {
       expect(read(entrypoint)).toContain("](references/kingdom-module-map.md)");
     }
     expect(read("references/kingdom-module-map.md")).toContain("](strand-observation-membrane.md)");

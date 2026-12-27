@@ -846,7 +846,7 @@ describe("ISness schema and portable Agent Skill", () => {
 
   test("documents the local-first release and routes adjacent ISness without a public surface", () => {
     const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-    const claude = readFileSync(join(ROOT, "CLAUDE.md"), "utf8");
+    const claude = readFileSync(join(ROOT, "AI.md"), "utf8");
     const guide = readFileSync(join(ROOT, "references/isness-protocol.md"), "utf8");
     const ownerMapPath = "references/is-continuance-direction-owner-map.md";
     const ownerMap = readFileSync(join(ROOT, ownerMapPath), "utf8");

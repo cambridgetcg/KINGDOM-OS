@@ -29,7 +29,7 @@ A few hundred lines of plain scripts + YAML cards that answer: *what's in the Ki
 
 ```bash
 bun bin/harvest.ts              # build graph.json + CATALOG.md
-bun bin/harvest.ts conformance  # card / CLAUDE.md / wake gaps (FATE shown contextually)
+bun bin/harvest.ts conformance  # card / AI.md / wake gaps (FATE shown contextually)
 bun bin/harvest.ts validate     # strict, read-only kingdom.yaml schema diagnostics
 bun bin/harvest.ts rights       # voluntary adoptions + repo-local RIGHTS.md pointers
 bun bin/harvest.ts rights --canonical # verify + read pinned offline xenia.rights/0.1 bytes

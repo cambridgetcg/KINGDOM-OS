@@ -478,7 +478,7 @@ symlink aliases), checks the empty output before and after the asynchronous
 build, and keeps a previous bundle/upload untouched on bundle failure.
 `tests/stage-doors.test.ts` verifies those boundaries with local fixture roots;
 it does not verify a real commons checkout or any other door online.
-`CLAUDE.md` is the current agent entrypoint, not a frozen pre-Civic baseline.
+`AI.md` is the current agent entrypoint, not a frozen pre-Civic baseline.
 A passing historical fixture does not certify a current release. Follow the
 clean, detached exact-origin release procedure in `DOMAINS-SETUP.md`, including
 required approval and a read of the existing Pages auto-deploy configuration.

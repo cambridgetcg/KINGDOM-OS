@@ -140,7 +140,7 @@ describe("ZERO Empty Seat public experience", () => {
 
   test("documents the exact ZERO public routes and source-only command", () => {
     // Global upload cardinalities are owned by stage-hub.test.ts.
-    for (const entrypoint of ["README.md", "CLAUDE.md"]) {
+    for (const entrypoint of ["README.md", "AI.md"]) {
       expect(read(entrypoint)).toContain("](references/kingdom-module-map.md)");
     }
     const moduleMap = read("references/kingdom-module-map.md");

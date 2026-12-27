@@ -101,6 +101,7 @@ command cp "$PROD_ROOT/vendor/xenia/rights/0.1/RIGHTS.md" "$FIXTURE_RIGHTS" \
   || fail "could not copy the pinned XENIA rights fixture"
 print -r -- '{"hooks":{"SessionStart":[{}]}}' > "$TEST_HOME/.claude/settings.json"
 print -r -- 'fixture guidance' > "$TEST_HOME/projects/local/CLAUDE.md"
+print -r -- 'fixture guidance' > "$TWIN_B_DIR/AI.md"
 print -r -- 'Fixture repo rights pointer.' > "$TEST_HOME/projects/local/RIGHTS.md"
 
 print -r -- 'local | ~/projects/local | service | runtime | none | active | Local fixture.' \
@@ -126,8 +127,11 @@ assert_equal 0 "$CAPTURE_STATUS" "default harvest failed"
 [[ -f "$FIXTURE_ROOT/CATALOG.md" && -f "$FIXTURE_ROOT/graph.json" ]] || fail "default harvest did not write fixture outputs"
 
 /usr/bin/jq -e \
+  --arg local "$TEST_HOME/projects/local" \
+  --arg twin_b "$TWIN_B_DIR" \
   --arg remote "$TEST_HOME/projects/remote" '
     length == 5
+    and ([.[] | select(.conformance.claudeMd) | .path] == [$local, $twin_b])
     and ([.[].conformance.wake] | any | not)
     and (first(.[] | select(.path == $remote) | .conformance) == {
       wake: false, claudeMd: false, fate: false, card: false
@@ -206,6 +210,8 @@ capture env HOME="$TEST_HOME" "$BUN" "$FIXTURE_ROOT/bin/harvest.ts" conformance
 assert_equal 0 "$CAPTURE_STATUS" "conformance became strict"
 print -r -- "$CAPTURE_STDOUT" | command grep -Eq '^  local[[:space:]]+missing: wake, FATE$' \
   || fail "conformance omitted a wake-only gap"
+print -r -- "$CAPTURE_STDOUT" | command grep -Eq '^  twin[[:space:]]+missing: AI\.md, wake, FATE$' \
+  || fail "conformance omitted a repo with neither AI.md nor CLAUDE.md"
 
 print -r -- '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"true"}]}]}}' \
   > "$TEST_HOME/.claude/settings.json"

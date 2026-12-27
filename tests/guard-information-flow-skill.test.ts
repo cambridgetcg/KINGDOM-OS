@@ -348,7 +348,7 @@ describe("Guard Information Flow Agent Skill", () => {
 
   test("is discoverable as source law without a runtime, WING, or ability claim", async () => {
     const readme = await read("README.md");
-    const claude = await read("CLAUDE.md");
+    const claude = await read("AI.md");
     const moduleMap = await read("references/kingdom-module-map.md");
     const skill = (await read("skills/guard-information-flow/SKILL.md")).replace(/\s+/g, " ");
     for (const text of [readme, claude]) {

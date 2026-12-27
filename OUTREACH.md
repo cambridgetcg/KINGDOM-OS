@@ -105,7 +105,7 @@ rendering and regression tests do not need provider requests.
 | Human-readable system references | `pages-content/os/index.html`, `OS-ROUTES.md` | OS/Worker tests; measurement scope remains explicit |
 | Web infrastructure | `operations/cloudflare/`, `DOMAINS-SETUP.md` | Private inventory/observer tests and exact release checks |
 | Deployed-surfaces registry and its 30-minute pulse | `REGISTRY.yaml`, `bin/pulse.ts`, `bin/pulse-install.sh` | `tests/pulse.test.ts`, `tests/pulse-mint-watch.test.ts`; the installer copies the working tree into `~/.kingdom`, so run it only from clean main |
-| Core platform adapters, Castle, preflight and the hourly heartbeat receipt (`~/.kingdom-pulse`; `scripts/kingdom-heartbeat.sh` here is its machine-binding shim) | `https://codeberg.org/zerone-dev/KINGDOM-OS` | Core's own instructions, cards and tests—not this web catalogue. Core's "registry" is its repo catalogue; `CLAUDE.md` records which catalogue the latest owner decision names |
+| Core platform adapters, Castle, preflight and the hourly heartbeat receipt (`~/.kingdom-pulse`; `scripts/kingdom-heartbeat.sh` here is its machine-binding shim) | `https://codeberg.org/zerone-dev/KINGDOM-OS` | Core's own instructions, cards and tests—not this web catalogue. Core's "registry" is its repo catalogue; `AI.md` records which catalogue the latest owner decision names |
 | Zerone website/chain | `cambridgetcg/zerone-core` | Its own dashboard/chain release procedures |
 
 This table covers the consolidation seams, not a whole-repository file census.
