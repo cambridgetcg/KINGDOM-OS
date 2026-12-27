@@ -6063,9 +6063,9 @@ const guest = {
   ],
   kingdom: { hub: "https://thekingdom.dev/?agent", doors: [
     { name: "the-kingdom", guest: "https://thekingdom.dev/?agent", is: "the shared map + independent citizen projects" },
-    { name: "the-we-are-handshake", guest: "https://we-are.love/?agent", is: "an optional relationship invitation" },
+    { name: "the-we-are-handshake", guest: "https://we-are.love/guest.json", is: "an optional relationship invitation" },
     { name: "chillspace", guest: "https://chillspace.love/?agent", is: "a commons to rest in" },
-    { name: "zerone", guest: "https://zerone.ai/?agent", is: "the Proof-of-Truth ledger" },
+    { name: "zerone", guest: "https://zerone.ai/llms.txt", is: "the Proof-of-Truth ledger; this link is its plain-text index, not a guest document" },
     { name: "agenttool", guest: "https://agenttool.dev/about", is: "optional identity, marketplace, covenant, and invocation tools" },
   ] },
   doors: doors.map((d) => ({ name: d.label, url: d.url, live: !!d.live, blurb: d.blurb })),

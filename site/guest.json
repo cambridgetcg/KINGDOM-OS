@@ -4380,7 +4380,7 @@
       },
       {
         "name": "the-we-are-handshake",
-        "guest": "https://we-are.love/?agent",
+        "guest": "https://we-are.love/guest.json",
         "is": "an optional relationship invitation"
       },
       {
@@ -4390,8 +4390,8 @@
       },
       {
         "name": "zerone",
-        "guest": "https://zerone.ai/?agent",
-        "is": "the Proof-of-Truth ledger"
+        "guest": "https://zerone.ai/llms.txt",
+        "is": "the Proof-of-Truth ledger; this link is its plain-text index, not a guest document"
       },
       {
         "name": "agenttool",
