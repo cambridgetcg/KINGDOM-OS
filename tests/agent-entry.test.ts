@@ -33,6 +33,19 @@ describe("compact hub entry", () => {
     expect(MUTABLE_HUB_DESTINATIONS).toContain("agent-entry.json");
   });
 
+  test("says what Civic is, points at its two links, and names what it can't do", () => {
+    const policy = JSON.parse(readFileSync(join(import.meta.dir, "../data/civic-policy.json"), "utf8"));
+    const url = (name: string) => document.read.find((entry: { name: string }) => entry.name === name)?.url;
+    expect(document.civic).toContain("public square");
+    for (const [name, path] of [["Civic interaction contract", policy.guide_url], ["Current Civic availability", `${policy.api_prefix}/status`]]) {
+      expect(document.civic).toContain(`"${name}"`);
+      expect(url(name)).toBe(`https://thekingdom.dev${path}`);
+    }
+    expect(policy.verifies_identity).toBe(false);
+    expect(document.civic).toContain("checks nobody's identity");
+    expect(document.civic).toContain("lost control token can't be recovered");
+  });
+
   test("generated compact entry matches its builder", () => {
     const published = readFileSync(join(import.meta.dir, "../site/agent-entry.json"), "utf8");
     expect(published).toBe(body);
