@@ -362,7 +362,7 @@ describe("IS, Sustainability & Direction immutable publication", () => {
   });
 
   test("routes command and release documentation to their owning references", () => {
-    for (const entrypoint of ["README.md", "CLAUDE.md"]) {
+    for (const entrypoint of ["README.md", "AI.md"]) {
       expect(read(entrypoint)).toContain("](references/kingdom-module-map.md)");
     }
     const moduleMap = read("references/kingdom-module-map.md");

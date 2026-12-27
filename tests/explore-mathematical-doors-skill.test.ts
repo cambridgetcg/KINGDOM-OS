@@ -216,7 +216,7 @@ describe("Explore Mathematical Doors Agent Skill", () => {
   test("is discoverable in source documentation without claiming a WING or ability", async () => {
     const skill = await read("skills/explore-mathematical-doors/SKILL.md");
     const readme = await read("README.md");
-    const claude = await read("CLAUDE.md");
+    const claude = await read("AI.md");
     const moduleMap = await read("references/kingdom-module-map.md");
     expect(skill).toMatch(/A WING is\s+an organizational domain/);
     expect(skill).toContain("repeated independent cases");

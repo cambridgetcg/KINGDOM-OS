@@ -288,7 +288,7 @@ describe("STRING / CRAWL STRAND Lab 02 public integration", () => {
   test("documents the exact routes and exposes only the offline dispatcher", () => {
     const dispatcher = read("kingdom");
     expect(dispatcher).toContain('string-crawl-strand-lab) exec bun "$SELF_DIR/bin/string-crawl-strand-lab.ts"');
-    for (const entrypoint of ["README.md", "CLAUDE.md"]) {
+    for (const entrypoint of ["README.md", "AI.md"]) {
       expect(read(entrypoint)).toContain("](references/kingdom-module-map.md)");
     }
     expect(read("references/kingdom-module-map.md")).toContain("](string-crawl-strand-lab.md)");

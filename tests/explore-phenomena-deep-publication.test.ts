@@ -76,7 +76,7 @@ describe("Exploration DEEP public discovery seam", () => {
   test("dispatches the explicit opt-in command and documents the exact family routes", () => {
     const kingdom = read("kingdom");
     const readme = read("README.md");
-    const claude = read("CLAUDE.md");
+    const claude = read("AI.md");
     const domains = read("DOMAINS-SETUP.md");
     const routes = read("OS-ROUTES.md");
 

@@ -27,7 +27,7 @@ describe("Contact Under Uncertainty source-only map", () => {
   test("routes both source entrypoints through one module-map note link and resolves every local owner", () => {
     const note = read(NOTE_PATH);
     const readme = read("README.md");
-    const claude = read("CLAUDE.md");
+    const claude = read("AI.md");
     const moduleMapPath = "references/kingdom-module-map.md";
     const moduleMap = read(moduleMapPath);
 

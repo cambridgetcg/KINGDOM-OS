@@ -50,7 +50,10 @@ adopts: [xenia.rights/0.1]    # optional, voluntary versioned rights baselines
 
 ## The golden path (what a conformant repo carries)
 
-A fully-conformant Kingdom repo has: a `CLAUDE.md` (its local orientation), a
+A fully-conformant Kingdom repo has: an `AI.md` (its local orientation, with
+`AGENTS.md` as a symlink to it so that coding tools find it), a
 `kingdom.yaml` (this card), and — for repos that wake an agent — a wake (either
 `.claude/hooks/wake-sophia.sh` or a `WAKE.md` boot chain). The `conformance`
 verb shows, at any moment, which repos have closed these gaps and which haven't.
+It still accepts a `CLAUDE.md` from a repo that has not switched to `AI.md`, and
+it does not check the link.

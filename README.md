@@ -7,7 +7,7 @@ It also contains local tools and research readers, and the deployed-surfaces
 registry (`REGISTRY.yaml`) that `bin/pulse.ts` probes every 30 minutes.
 [The Codeberg core](https://codeberg.org/zerone-dev/KINGDOM-OS) owns its
 platform adapters, Castle, preflight and hourly heartbeat receipt; its
-"registry" is its repo catalogue, not `REGISTRY.yaml`. [CLAUDE.md](CLAUDE.md#ownership)
+"registry" is its repo catalogue, not `REGISTRY.yaml`. [AI.md](AI.md#ownership)
 records which catalogue the latest owner decision names. Locate that checkout
 by its Git remote, not an old home-directory path.
 
