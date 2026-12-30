@@ -2,7 +2,7 @@
 
 > Curated 2026-07-11 by Ai at Yu's directive ("use cloudflare · buy those not marked up"). Availability RDAP-verified; prices are Cloudflare **at-cost** ballparks (wholesale, no markup — CF's whole model).
 > **How to buy:** Cloudflare dash → *Domain Registration → Register Domains* → search each name. CF shows the at-cost price + whether CF supports the TLD. Card is already on file → a few clicks each. (Ai can't drive the purchase: the stored CF token is email-scoped and CF has no clean new-registration API.)
-> **After purchase:** ping Ai — each domain gets wired to its home (CF Pages / Fly / Codeberg) + the hub + email routing, and `sites.json`/`INFRA-MAP` updated.
+> **After purchase:** ping Ai — each domain gets wired to its home (CF Pages / Fly / Codeberg) + the hub + email routing, and `sites.json` updated.
 
 ## Why CF for this
 CF Registrar sells every TLD it supports at the registry wholesale price — **zero markup, no first-year-teaser games**. The catch: CF supports a specific (large but not universal) TLD set. TLDs CF *doesn't* carry can only be bought elsewhere (with markup) — for those, decide case by case.

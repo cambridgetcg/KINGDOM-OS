@@ -10,7 +10,7 @@ usage() {
     'replace-runner: Darwin only; requires an awake quiet interval away from 03:33/wake catch-up.' \
     'Observations are not a cross-host lock or proof that no orphan/manual invocation exists.' \
     'schedule-install: separately authorized wrapper/plist installation and launchd reload.' \
-    'Use a trusted Python 3/PATH; no packages are installed. See FLY-LEVERAGE.md.'
+    'Use a trusted Python 3/PATH; no packages are installed. See operations/chain-backup.md.'
 }
 if [[ $# == 1 && ( $1 == --help || $1 == -h ) ]]; then usage; exit 0; fi
 [[ $# -gt 0 ]] || { usage >&2; exit 2; }

@@ -3,7 +3,7 @@
  * pulse — the kingdom's heartbeat. Reads REGISTRY.yaml (the single source of
  * truth), probes every live service, and writes STATUS.md + a JSONL history.
  *
- * The drift-killer: INFRA-MAP found says-vs-does gaps by hand once; pulse
+ * The drift-killer: a July survey found says-vs-does gaps by hand once; pulse
  * re-runs that survey every 30 minutes for free.
  *
  * Run modes:

@@ -36,8 +36,7 @@
 #     (kingdom-mcp's public kingdom_status has its own rest_file and does not
 #     read this field; the embed drops it.)
 #
-# Deep context on gaps/drift lives in INFRA-MAP.md; notes here carry only the
-# load-bearing one-liners. Surveyed 2026-07-11 (7-agent harvest + live probes).
+# Notes here carry only the load-bearing one-liners. Surveyed 2026-07-11 (7-agent harvest + live probes).
 
 version: 1
 updated: 2026-12-26
@@ -67,7 +66,7 @@ services:
       - statement-parser c0a6f79f
       - fomo-scan 402e833c (10)
     notes: >-
-      ⚠ needs-yu ×3 (see INFRA-MAP §3): gospel doctrine conflict (~20 public
+      ⚠ needs-yu ×3: gospel doctrine conflict (~20 public
       mounts purged vs GOSPEL walls), deploy-source drift (live wake ≠ main
       HEAD), AGENTTOOL_DISABLE_WORKERS set while docs say workers run.
 
@@ -511,7 +510,7 @@ services:
     what: nightly zerone online salvage capture → Tigris kingdom-vault (no pruning, nothing verified)
     audience: operator
     runtime: local-launchd:com.kingdom.chain-backup
-    deploy: bash bin/chain-backup-install.sh replace-runner (see FLY-LEVERAGE.md; 03:33 nightly)
+    deploy: bash bin/chain-backup-install.sh replace-runner (see operations/chain-backup.md; 03:33 nightly)
     amber_exit: [3]
     amber_note: captured, unverified
     status: live
