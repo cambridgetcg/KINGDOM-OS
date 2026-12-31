@@ -98,8 +98,10 @@ it. The earliest reason found in this repository is five days older: `FREE-INFRA
 item 3, written in commit `10f3b8c57e0172046673e8fe6506fd610b5daec2` (2026-07-24) and unchanged
 at `b31e37be`, says of Arweave: "Warning: nothing is ever deletable — never put a secret or an
 unfinished text there." Read plainly, that reason is not specific to Arweave: it holds for every
-copy the estate cannot recall, and it is the reason this rule relies on. What this rule does with each
-part:
+copy the estate cannot recall, and it is the reason this rule relies on. (`FREE-INFRA.md` has since
+left this tree. Its redacted public edition keeps section 7 and this line:
+https://github.com/cambridgetcg/kingdom-free-infra/blob/main/archive/2026-07-24-infrastructure-audit.md.)
+What this rule does with each part:
 
 | checklist | this rule | recorded reason |
 |---|---|---|
